@@ -378,5 +378,27 @@
         "summary": "Delete and restore actions are safer, failures are easier to notice, and finished SGT subjects no longer send reminders."
       }
     ]
+  },
+  "1.7.7": {
+    "upgrades": [
+      {
+        "title": "A more useful Block Logbook",
+        "summary": "The Logbook and department progress views have a clearer, more polished layout while keeping attendance tracking independent."
+      },
+      {
+        "title": "A clearer Home glance",
+        "summary": "Items with planned sessions stay ahead of finished subjects, and Block department names have more room to fit."
+      }
+    ],
+    "fixes": [
+      {
+        "title": "Finished subjects leave Subject Alerts",
+        "summary": "Subjects with no remaining planned sessions, or that were manually marked finished, no longer appear as needing attention."
+      },
+      {
+        "title": "More accurate planned-session ordering",
+        "summary": "Today at a Glance now prioritizes whether Academic, Clinical, or Block work still has planned sessions, rather than whether today's item was marked."
+      }
+    ]
   }
 }

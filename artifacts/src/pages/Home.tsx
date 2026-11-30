@@ -602,22 +602,30 @@ export default function Home() {
     const weekday = new Date(`${dateStr}T12:00:00`).getDay();
     const postingScheduled = subjectMode === 'custom' || weekday !== 5;
     const department = BLOCK_POSTING_DEPARTMENTS.find(item => item.id === placement.departmentId)?.name || 'Department';
-    const entries: Array<{ placementId: string; department: string; kind: 'posting' | 'roster-duty'; status?: string; time: string }> = [];
-    if (postingScheduled) entries.push({ placementId: placement.id, department, kind: 'posting', status: blockAttendance[blockAttendanceKey(placement.id, dateStr, 'posting')]?.status, time: 'Daily posting' });
-    getRosterRulesForDate(placement, dateStr).forEach(rule => entries.push({ placementId: placement.id, department, kind: 'roster-duty', status: blockAttendance[blockAttendanceKey(placement.id, dateStr, 'roster-duty')]?.status, time: `${rule.startTime}–${rule.endTime}` }));
+    const entries: Array<{ placementId: string; departmentId: string; department: string; kind: 'posting' | 'roster-duty'; status?: string; time: string }> = [];
+    if (postingScheduled) entries.push({ placementId: placement.id, departmentId: placement.departmentId, department, kind: 'posting', status: blockAttendance[blockAttendanceKey(placement.id, dateStr, 'posting')]?.status, time: 'Daily posting' });
+    getRosterRulesForDate(placement, dateStr).forEach(rule => entries.push({ placementId: placement.id, departmentId: placement.departmentId, department, kind: 'roster-duty', status: blockAttendance[blockAttendanceKey(placement.id, dateStr, 'roster-duty')]?.status, time: `${rule.startTime}–${rule.endTime}` }));
     return entries;
   });
   const blockTodayEntries = blockEntriesForDate(todayStr);
+  const blockProgressMetrics = calculateBlockProgress(blockConfig, blockAttendance, subjectMode);
+  const blockDepartmentIsFinished = (departmentId: string) => {
+    const metric = blockProgressMetrics.find(item => item.departmentId === departmentId);
+    return Boolean(metric && metric.remaining <= 0);
+  };
   const glanceTimeline = [
-    ...glanceEntries.map(entry => { const status = statusForEntry(entry); return { type: 'academic' as const, entry, completed: Boolean(status) || isCompletedPlannedEntry(entry, todayStr), time: entry.time }; }),
-    ...blockTodayEntries.map(entry => ({ type: 'block' as const, entry, completed: Boolean(entry.status), time: entry.time })),
+    ...glanceEntries.map(entry => ({ type: 'academic' as const, entry, completed: isCompletedPlannedEntry(entry, todayStr), time: entry.time })),
+    ...blockTodayEntries.map(entry => ({ type: 'block' as const, entry, completed: blockDepartmentIsFinished(entry.departmentId), time: entry.time })),
   ].sort((a, b) => Number(a.completed) - Number(b.completed) || (rangeStartMinutes(a.time) ?? 1440) - (rangeStartMinutes(b.time) ?? 1440));
   const blockTomorrowEntries = blockEntriesForDate(tomorrowDateStr);
   const standardTomorrowPreview = tomorrowEntries[0]?.holiday ? tomorrowEntries[0].holiday : tomorrowSubject ? `First: ${shortenSubject(tomorrowSubject)} (${getDashboardSubjectKind(tomorrowSubject, { isWard: tomorrowIsWard, isSGT: tomorrowEntries[0]?.isSGT, isIntegrated: tomorrowEntries[0]?.isIntegrated }, subjectRegistry)})` : '';
   const blockTomorrowDepartments = [...new Set(blockTomorrowEntries.map(item => item.department))];
   const hasTomorrowPreview = Boolean(standardTomorrowPreview || blockTomorrowDepartments.length);
-  const blockProgressMetrics = calculateBlockProgress(blockConfig, blockAttendance, subjectMode);
-  const blockNeedAttention = blockProgressMetrics.filter(item => item.conducted > 0 && item.currentPercentage < preferredPercentage);
+  const blockNeedAttention = blockProgressMetrics.filter(item =>
+    item.conducted > 0
+    && item.currentPercentage < preferredPercentage
+    && blockConfig.placements.some(placement => placement.departmentId === item.departmentId && placement.endDate >= todayStr)
+  );
   const blockMaximumPossible = blockProgressMetrics.filter(item => item.conducted > 0 && item.remaining > 0);
   const blockPlacementReminder = getNextBlockPlacementReminder(blockConfig, todayStr);
   const resolveSubjectAlert = (storageKey: string) => {
@@ -738,13 +746,13 @@ export default function Home() {
         }
         return true;
       })();
-      return { ...metric, current, maximum, remaining, planned: planned ?? 0, conducted, placementEligible };
+      return { ...metric, current, maximum, remaining, planned: planned ?? 0, conducted, placementEligible, manuallyFinished: Boolean(finishedMap[metric.storageKey]) };
     });
     return calculated.sort((a, b) => a.current - b.current);
   }, [customSubjects, customWards, finishedMap, getCustomWardTotalPlanned, getPresetSubjectDisplayName, getPresetWardDisplayName, getPresetWardTotalPlanned, getSubjectPlannedTotal, preferredPercentage, presetWardSchedule, subjectMode, subjects, subjectRegistry, todayStr, userAddedSubjects, wards]);
   const isWardOrSGT = (metric: typeof allPotentialMetrics[number]) => metric.category === 'Ward' || metric.category === 'SGT';
   const isHomeEligibleForNeedAttention = (metric: typeof allPotentialMetrics[number]) => {
-    if (metric.conducted <= 0) return false;
+    if (metric.conducted <= 0 || metric.manuallyFinished || (metric.planned > 0 && metric.conducted >= metric.planned)) return false;
     return isWardOrSGT(metric) ? metric.placementEligible : metric.remaining > 0;
   };
   const isHomeEligibleForMaximumPossible = (metric: typeof allPotentialMetrics[number]) => {
@@ -839,7 +847,7 @@ export default function Home() {
                   const statusColor = completed ? entry.status === 'attended' ? 'text-emerald-500' : entry.status === 'missed' ? 'text-rose-500' : 'text-amber-500' : 'text-muted-foreground';
                   return <button type="button" key={`block-${entry.placementId}-${entry.kind}`} onClick={() => setLocation('/block-posting')} className={cn('relative flex w-full min-w-0 items-center gap-x-2 text-left', completed && 'opacity-55')}>
                     <span className={cn('absolute -left-[0.6875rem] top-1/2 h-2 w-2 -translate-y-1/2 rounded-full border-2 border-card', completed ? 'bg-muted-foreground' : 'bg-primary')} />
-                    <span className="flex min-w-0 flex-1 flex-col"><span className="flex min-w-0 items-center gap-1"><span className="shrink-0 rounded bg-primary/10 px-1 text-[7px] font-black uppercase text-primary">Block</span><span className="break-words text-[10px] font-bold leading-3 text-foreground">{entry.department}</span></span><span className="text-[8px] font-semibold leading-3 text-muted-foreground">{entry.kind === 'roster-duty' ? 'Roster Duty' : 'Department posting'}</span></span>
+                    <span className="flex min-w-0 flex-1 flex-col"><span className="break-words text-[10px] font-bold leading-3 text-foreground">{entry.department}</span><span className="mt-0.5 inline-flex items-center gap-1 text-[8px] font-semibold leading-3 text-muted-foreground"><span className="rounded bg-primary/10 px-1 py-px text-[7px] font-black uppercase text-primary">Block</span>{entry.kind === 'roster-duty' && <span>Roster Duty</span>}</span></span>
                     <span className="flex shrink-0 flex-col items-end text-right"><span className="text-[8px] text-muted-foreground">{entry.time}</span><span className={cn('text-[8px] font-extrabold', statusColor)}>{statusLabel}</span></span>
                   </button>;
                 }

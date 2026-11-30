@@ -34,6 +34,9 @@ export interface BlockPlacement {
   startDate: string;
   endDate: string;
   rosterDutyEnabled: boolean;
+  rosterDutyEveryDay: boolean;
+  rosterDutyDailyStartTime: string;
+  rosterDutyDailyEndTime: string;
   rosterDutyRules: RosterDutyRule[];
 }
 
@@ -106,6 +109,9 @@ export function BlockPostingProvider({ children }: { children: ReactNode }) {
       )).map(item => ({
         ...item,
         rosterDutyEnabled: item.rosterDutyEnabled === true,
+        rosterDutyEveryDay: item.rosterDutyEveryDay === true,
+        rosterDutyDailyStartTime: typeof item.rosterDutyDailyStartTime === 'string' ? item.rosterDutyDailyStartTime : '',
+        rosterDutyDailyEndTime: typeof item.rosterDutyDailyEndTime === 'string' ? item.rosterDutyDailyEndTime : '',
         rosterDutyRules: Array.isArray(item.rosterDutyRules) ? item.rosterDutyRules : [],
       }))
       : [];
@@ -159,6 +165,10 @@ export function placementIsActive(placement: BlockPlacement, date: string): bool
 export function getRosterRulesForDate(placement: BlockPlacement, date: string): RosterDutyRule[] {
   if (!placement.rosterDutyEnabled) return [];
   const day = new Date(`${date}T12:00:00`).getDay();
+  if (placement.rosterDutyEveryDay) {
+    if (!placement.rosterDutyDailyStartTime || !placement.rosterDutyDailyEndTime || placement.rosterDutyDailyStartTime >= placement.rosterDutyDailyEndTime) return [];
+    return [{ id: `${placement.id}-daily-roster`, weekday: day, startTime: placement.rosterDutyDailyStartTime, endTime: placement.rosterDutyDailyEndTime }];
+  }
   return placement.rosterDutyRules.filter(rule => rule.weekday === day);
 }
 

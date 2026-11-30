@@ -107,6 +107,7 @@ function MainAppFlow() {
               storageRemoveItem('att_pwa_update_ready');
               storageRemoveItem('att_pwa_latest_version');
               storageRemoveItem('att_pwa_update_summary');
+              storageRemoveItem('att_pwa_latest_release_notes');
             }
             storageRemoveItem('att_just_updated');
           }
@@ -131,6 +132,7 @@ function MainAppFlow() {
             await storageRemoveItem('att_pwa_update_ready');
             await storageRemoveItem('att_pwa_latest_version');
             await storageRemoveItem('att_pwa_update_summary');
+            await storageRemoveItem('att_pwa_latest_release_notes');
             if (arrivedAfterUpdate) void notifyUpdateCompleted(APP_VERSION);
             window.location.reload();
             return;

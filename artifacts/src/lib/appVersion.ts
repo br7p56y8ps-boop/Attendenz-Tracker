@@ -24,6 +24,35 @@ export interface ReleaseNotes {
   fixes: WhatsNewItem[];
 }
 
+export const PENDING_RELEASE_NOTES_KEY = 'att_pwa_latest_release_notes';
+
+function isWhatsNewItem(value: unknown): value is WhatsNewItem {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.title === 'string' && item.title.trim().length > 0 && item.title.length <= 200
+    && typeof item.summary === 'string' && item.summary.trim().length > 0 && item.summary.length <= 3000
+    && (item.details === undefined || (typeof item.details === 'string' && item.details.length <= 8000));
+}
+
+export function isReleaseNotes(value: unknown): value is ReleaseNotes {
+  if (!value || typeof value !== 'object') return false;
+  const notes = value as Record<string, unknown>;
+  return Array.isArray(notes.upgrades) && notes.upgrades.length <= 40 && notes.upgrades.every(isWhatsNewItem)
+    && Array.isArray(notes.fixes) && notes.fixes.length <= 40 && notes.fixes.every(isWhatsNewItem);
+}
+
+export function getPendingReleaseNotes(version: string): ReleaseNotes | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const stored = window.localStorage.getItem(PENDING_RELEASE_NOTES_KEY);
+    if (!stored) return null;
+    const pending = JSON.parse(stored) as { version?: unknown; notes?: unknown };
+    return pending.version === version && isReleaseNotes(pending.notes) ? pending.notes : null;
+  } catch {
+    return null;
+  }
+}
+
 const FALLBACK_RELEASE_NOTES: ReleaseNotes = {
   upgrades: [
     { title: 'Reliable offline app shell', summary: 'The installed release remains available when the network is unavailable.' },
@@ -44,6 +73,23 @@ const FALLBACK_RELEASE_NOTES: ReleaseNotes = {
 export function getReleaseNotes(version: string): ReleaseNotes {
   const notes = (releaseNotes as Record<string, ReleaseNotes>)[version];
   return notes && Array.isArray(notes.upgrades) && Array.isArray(notes.fixes) ? notes : FALLBACK_RELEASE_NOTES;
+}
+
+function compareReleaseVersions(a: string, b: string): number {
+  const left = a.split('.').map(part => Number.parseInt(part, 10) || 0);
+  const right = b.split('.').map(part => Number.parseInt(part, 10) || 0);
+  for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
+    if ((left[index] || 0) !== (right[index] || 0)) return (left[index] || 0) - (right[index] || 0);
+  }
+  return 0;
+}
+
+export function getPreviousReleaseNotes(version: string): { version: string; notes: ReleaseNotes } | null {
+  const previousVersion = Object.keys(releaseNotes as Record<string, ReleaseNotes>)
+    .filter(candidate => compareReleaseVersions(candidate, version) < 0)
+    .sort(compareReleaseVersions)
+    .at(-1);
+  return previousVersion ? { version: previousVersion, notes: getReleaseNotes(previousVersion) } : null;
 }
 
 export const WHATS_NEW_UPGRADES = getReleaseNotes(APP_VERSION).upgrades;

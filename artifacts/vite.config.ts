@@ -13,6 +13,8 @@ type ReleaseConfig = {
   automaticFromVersion: string;
   summary: string;
 };
+type ReleaseNoteItem = { title: string; summary: string; details?: string };
+type ReleaseNotes = { upgrades: ReleaseNoteItem[]; fixes: ReleaseNoteItem[] };
 
 const port = Number(process.env.PORT ?? 3000);
 
@@ -22,6 +24,7 @@ if (Number.isNaN(port) || port <= 0) {
 
 const basePath = process.env.BASE_PATH ?? '/';
 const releaseConfigPath = path.resolve(import.meta.dirname, 'release.config.json');
+const releaseNotesPath = path.resolve(import.meta.dirname, 'release-notes.json');
 const serviceWorkerTemplatePath = path.resolve(import.meta.dirname, 'sw.template.js');
 
 function readReleaseConfig(): ReleaseConfig {
@@ -53,6 +56,30 @@ function readReleaseConfig(): ReleaseConfig {
   return config as ReleaseConfig;
 }
 
+function readReleaseNotes(version: string): ReleaseNotes {
+  let notesByVersion: Record<string, unknown>;
+  try {
+    notesByVersion = JSON.parse(fs.readFileSync(releaseNotesPath, 'utf8')) as Record<string, unknown>;
+  } catch (cause) {
+    throw new Error(`Unable to read ${releaseNotesPath}: ${cause instanceof Error ? cause.message : 'invalid JSON'}`);
+  }
+  const candidate = notesByVersion[version];
+  const isNoteList = (items: unknown): items is ReleaseNoteItem[] => Array.isArray(items)
+    && items.every(item => item && typeof item === 'object'
+      && typeof (item as ReleaseNoteItem).title === 'string'
+      && typeof (item as ReleaseNoteItem).summary === 'string'
+      && ((item as ReleaseNoteItem).details === undefined || typeof (item as ReleaseNoteItem).details === 'string'));
+  if (!candidate || typeof candidate !== 'object'
+    || !isNoteList((candidate as Partial<ReleaseNotes>).upgrades)
+    || !isNoteList((candidate as Partial<ReleaseNotes>).fixes)) {
+    throw new Error(`Missing or invalid release notes for version ${version} in ${releaseNotesPath}.`);
+  }
+  return {
+    upgrades: (candidate as ReleaseNotes).upgrades,
+    fixes: (candidate as ReleaseNotes).fixes,
+  };
+}
+
 function getBuildRevision(): string {
   return process.env.ATTENDENZ_BUILD_REVISION || process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA || `local-${Date.now()}`;
 }
@@ -82,6 +109,7 @@ function generateReleaseArtifacts(): Plugin {
     },
     generateBundle() {
       const release = readReleaseConfig();
+      const releaseNotes = readReleaseNotes(release.version);
       const buildRevision = getBuildRevision();
       const template = fs.readFileSync(serviceWorkerTemplatePath, 'utf8');
       const serviceWorker = template
@@ -94,7 +122,7 @@ function generateReleaseArtifacts(): Plugin {
       this.emitFile({
         type: 'asset',
         fileName: 'version.json',
-        source: `${JSON.stringify({ ...release, buildRevision }, null, 2)}\n`,
+        source: `${JSON.stringify({ ...release, buildRevision, releaseNotes }, null, 2)}\n`,
       });
       this.emitFile({
         type: 'asset',

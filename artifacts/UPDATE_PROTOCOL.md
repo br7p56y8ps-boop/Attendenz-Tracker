@@ -8,11 +8,12 @@ The current configuration is:
 
 ```json
 {
-  "version": "1.7.5",
+  "version": "1.7.7",
   "releaseType": "minor",
   "updateMode": "manual",
   "updateProtocol": 2,
-  "automaticFromVersion": "1.7.5"
+  "automaticFromVersion": "1.7.7",
+  "summary": "Smarter planned-session ordering, clearer Block labels, finished-subject alert filtering, and refreshed Block Logbook and progress views."
 }
 ```
 
@@ -25,9 +26,10 @@ The first build containing this correction is a one-time compatibility exception
 | File | Purpose |
 |---|---|
 | `artifacts/release.config.json` | Version, update mode, protocol level, automatic threshold, and release summary |
-| `artifacts/vite.config.ts` | Generates `version.json`, `build-revision.json`, and `sw.js` |
-| `artifacts/src/main.tsx` | Compares server metadata and performs manual or automatic activation |
-| `artifacts/src/lib/appVersion.ts` | Exposes version, build revision, and protocol constants |
+| `artifacts/release-notes.json` | Version-keyed What's New content; the current release's notes are published in `version.json` for clients that have not installed the update yet |
+| `artifacts/vite.config.ts` | Generates `version.json` (including the current release notes), `build-revision.json`, and `sw.js` |
+| `artifacts/src/main.tsx` | Compares server metadata, stores version-matched pending release notes, and performs manual or automatic activation |
+| `artifacts/src/lib/appVersion.ts` | Exposes version/protocol constants and validates/resolves bundled or pending release notes |
 | `artifacts/sw.template.js` | Revision-specific cache and service-worker approval logic |
 | `push-service/src/index.ts` | Sends remote Update Available pushes only for subscribed devices with a pending manual release |
 | `push-service/migrations/0009_device_build_revision.sql` | Stores the installed device build so same-version release revisions can be detected |
@@ -128,7 +130,7 @@ A same-version fix is safe only when the deployed build receives a different rev
 6. For remote Update Available pushes, set the direct push worker’s `RELEASE_VERSION`, `RELEASE_MODE`, and `RELEASE_BUILD_REVISION` to the deployed release values. The app must not send a local Update Available notification.
 7. Run root typecheck and production build.
 8. Run push-service typecheck and tests when push-service or release metadata changes.
-9. Inspect generated `dist/public/version.json` and `dist/public/sw.js`.
+9. Inspect generated `dist/public/version.json`, confirming it includes the correct release's `releaseNotes`, and inspect `dist/public/sw.js`.
 10. Confirm no unrelated release notes, migrations, or generated artifacts were changed.
 
 **Safety rule:** changing `updateMode` or `automaticFromVersion` changes who may update without explicit approval. Treat both fields as release-policy controls.

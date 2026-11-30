@@ -3,7 +3,7 @@ import { useAttendance, getSGTKey, getAcademicAttendanceKey, getWardAttendanceKe
 import { useCustomData } from '@/contexts/CustomDataContext';
 import { cn, getCurrentDateStr, getSubjectColor, pctColor, getAttendanceStatus, getPresetWardSessionId, formatPercentage } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Undo2 } from 'lucide-react';
 import { triggerConfirmationFeedback } from '@/lib/feedback';
 import { formatAttendanceActivity, recordDashboardActivity } from '@/lib/activity';
 
@@ -560,7 +560,6 @@ export interface BlockAttendanceCardProps {
 export const BlockAttendanceCard = ({ department, sessionLabel, time, dateStr, value, currentPercentage, preferredPercentage, disabled = false, onChange }: BlockAttendanceCardProps) => {
   const [pendingSelection, setPendingSelection] = useState<'off' | 'missed' | 'attended' | null>(null);
   const [ecgPhase, setEcgPhase] = useState<'off' | 'missed' | 'attended' | null>(null);
-  const [undoPending, setUndoPending] = useState(false);
   const [animationCount, setAnimationCount] = useState(0);
   const timerRef = useRef<number | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -568,20 +567,18 @@ export const BlockAttendanceCard = ({ department, sessionLabel, time, dateStr, v
   useEffect(() => {
     setPendingSelection(null);
     setEcgPhase(null);
-    setUndoPending(false);
   }, [dateStr]);
   useEffect(() => () => { if (timerRef.current !== null) window.clearTimeout(timerRef.current); }, []);
   useEffect(() => {
-    if (!pendingSelection && !undoPending) return;
+    if (!pendingSelection) return;
     const onDown = (event: PointerEvent) => {
       if (cardRef.current && !cardRef.current.contains(event.target as Node)) {
         setPendingSelection(null);
-        setUndoPending(false);
       }
     };
     document.addEventListener('pointerdown', onDown);
     return () => document.removeEventListener('pointerdown', onDown);
-  }, [pendingSelection, undoPending]);
+  }, [pendingSelection]);
 
   const tint = value === 'attended' ? 'bg-emerald-500/10' : value === 'missed' ? 'bg-rose-500/10' : value === 'off' ? 'bg-amber-500/10' : '';
   const border = value === 'attended' ? 'border-emerald-500/60' : value === 'missed' ? 'border-rose-500/60' : value === 'off' ? 'border-amber-500/60' : 'border-card-border';
@@ -595,8 +592,9 @@ export const BlockAttendanceCard = ({ department, sessionLabel, time, dateStr, v
       <CheckCircle2 className="relative z-10 h-4 w-4" /><span className="relative z-10 text-xs font-extrabold capitalize">{ecgPhase === 'off' ? 'Holiday' : ecgPhase === 'missed' ? 'Missed' : 'Attended'}</span>
     </div>
   ) : value ? (
-    <div className="flex h-12 items-center justify-center rounded-xl border border-border/70 bg-background/40 text-xs font-extrabold">
-      {undoPending ? <button type="button" onClick={() => { setUndoPending(false); onChange(null); }} className="animate-pulse text-rose-500">Confirm Undo?</button> : <button type="button" onClick={() => setUndoPending(true)} className={statusColor}>{statusLabel} <span className="text-[10px] text-muted-foreground">· tap to undo</span></button>}
+    <div role="status" className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-background/40 text-xs font-extrabold">
+      <CheckCircle2 className={cn('h-4 w-4', statusColor)} />
+      <span className={statusColor}>{statusLabel}</span>
     </div>
   ) : (
     <div className="flex gap-2">{(['attended', 'missed', 'off'] as const).map(status => pendingSelection === status ? (
@@ -612,7 +610,10 @@ export const BlockAttendanceCard = ({ department, sessionLabel, time, dateStr, v
           <h3 className="truncate text-xl font-bold leading-tight text-foreground">{department}</h3>
           <p className="text-sm leading-tight text-muted-foreground">{sessionLabel} · {time}</p>
         </div>
-        <ThreeDContainer className="h-14 w-24 shrink-0 items-center justify-center"><span className={cn('text-lg font-bold', currentPercentage >= preferredPercentage ? 'text-success' : 'text-destructive')}>{Math.round(currentPercentage)}%</span></ThreeDContainer>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          {value && !disabled && <button type="button" aria-label={`Undo ${statusLabel} mark for ${department}, ${sessionLabel}`} onClick={() => { setPendingSelection(null); setEcgPhase(null); onChange(null); triggerConfirmationFeedback('info'); }} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[9px] font-extrabold text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-500 active:scale-95"><Undo2 className="h-3 w-3" />Undo</button>}
+          <ThreeDContainer className="h-14 w-24 shrink-0 items-center justify-center"><span className={cn('text-lg font-bold', currentPercentage >= preferredPercentage ? 'text-success' : 'text-destructive')}>{Math.round(currentPercentage)}%</span></ThreeDContainer>
+        </div>
       </div>
       <AnimatePresence initial={false}><motion.div key={`${value || 'unmarked'}-${animationCount}-${disabled}`} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25, ease: 'easeInOut' }} className="mt-3 overflow-hidden">{actionBottom}</motion.div></AnimatePresence>
     </div>

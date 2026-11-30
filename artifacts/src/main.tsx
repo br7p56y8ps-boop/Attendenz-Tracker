@@ -2,7 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './index.css';
-import { APP_VERSION, BUILD_REVISION, RELEASE_TYPE, UPDATE_PROTOCOL, type ReleaseType, type UpdateMode } from '@/lib/appVersion';
+import { APP_VERSION, BUILD_REVISION, PENDING_RELEASE_NOTES_KEY, RELEASE_TYPE, UPDATE_PROTOCOL, isReleaseNotes, type ReleaseType, type UpdateMode } from '@/lib/appVersion';
 import { idbGetAllChecked, storageRemoveItemChecked, storageSetItemChecked } from '@/lib/idb';
 
 const base = import.meta.env.BASE_URL || '/';
@@ -66,6 +66,7 @@ function clearUpdateState(): void {
   localStorage.removeItem('att_pwa_latest_version');
   localStorage.removeItem('att_pwa_latest_build_revision');
   localStorage.removeItem('att_pwa_update_summary');
+  localStorage.removeItem(PENDING_RELEASE_NOTES_KEY);
   localStorage.removeItem('att_pwa_release_type');
   localStorage.removeItem('att_pwa_update_mode');
   localStorage.setItem('att_app_version', APP_VERSION);
@@ -183,7 +184,7 @@ if ('serviceWorker' in navigator) {
       await activeVersionReady;
       const res = await fetch(`${base}version.json?ts=${Date.now()}`, { cache: 'no-store', signal: controller.signal });
       if (!res.ok) return;
-      const j = await res.json() as { version?: unknown; buildRevision?: unknown; summary?: unknown; releaseType?: unknown; updateMode?: unknown; updateProtocol?: unknown; automaticFromVersion?: unknown };
+      const j = await res.json() as { version?: unknown; buildRevision?: unknown; summary?: unknown; releaseType?: unknown; updateMode?: unknown; updateProtocol?: unknown; automaticFromVersion?: unknown; releaseNotes?: unknown };
       if (j && typeof j.version === 'string') {
         const versionComparison = compareVersions(j.version, APP_VERSION);
         const hasNewBuild = versionComparison === 0
@@ -214,6 +215,11 @@ if ('serviceWorker' in navigator) {
           localStorage.setItem('att_pwa_latest_build_revision', buildRevision);
           localStorage.setItem('att_pwa_release_type', releaseType);
           localStorage.setItem('att_pwa_update_mode', updateMode);
+          if (isReleaseNotes(j.releaseNotes)) {
+            localStorage.setItem(PENDING_RELEASE_NOTES_KEY, JSON.stringify({ version: j.version, notes: j.releaseNotes }));
+          } else {
+            localStorage.removeItem(PENDING_RELEASE_NOTES_KEY);
+          }
           if (typeof j.summary === 'string') localStorage.setItem('att_pwa_update_summary', j.summary);
           window.dispatchEvent(new CustomEvent('attendenz:update-ready'));
         } else {
