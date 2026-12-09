@@ -10,7 +10,7 @@ import { formatAttendanceActivity, recordDashboardActivity } from '@/lib/activit
 interface HomeCardProps {
   subject: string; time: string; isWard?: boolean; title?: string; subtitle?: string;
   tag?: string; tagColor?: string; sessionId?: string; dateStr?: string;
-  mode?: 'today' | 'past' | 'future'; pastSelection?: string; isSGT?: boolean; sgtId?: string;
+  mode?: 'today' | 'past' | 'future'; pastSelection?: string; isSGT?: boolean; sgtId?: string; readOnly?: boolean;
 }
 
 const cls = (n: number) => (n === 1 ? 'Class' : 'Classes');
@@ -31,8 +31,8 @@ const ThreeDContainer = ({ children, className = '' }: { children: React.ReactNo
   <div className={cn('percentage-3d-container flex rounded-xl border border-border/70 bg-background/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_5px_rgba(0,0,0,0.18)]', className)}>{children}</div>
 );
 
-const TypedLine = ({ selection, classNumber, planned, animate, onStatusTap }: {
-  selection: string; classNumber: number; planned: number | undefined; animate: boolean; onStatusTap: () => void;
+const TypedLine = ({ selection, classNumber, planned, animate, onStatusTap, interactive = true }: {
+  selection: string; classNumber: number; planned: number | undefined; animate: boolean; onStatusTap: () => void; interactive?: boolean;
 }) => {
   const word = selection === 'attended' ? 'Attended' : selection === 'missed' ? 'Bunked' : 'Holiday';
   const wordC = selection === 'attended' ? 'text-emerald-500' : selection === 'missed' ? 'text-rose-500' : 'text-amber-500';
@@ -61,13 +61,13 @@ const TypedLine = ({ selection, classNumber, planned, animate, onStatusTap }: {
   });
   return (
     <p className="text-[11px] font-extrabold leading-tight mt-1">
-      <button type="button" onClick={onStatusTap} className={cn('cursor-pointer text-xs', wordC)}>{wordShown}</button>
+      <button type="button" onClick={onStatusTap} disabled={!interactive} className={cn(interactive ? 'cursor-pointer' : 'cursor-default', 'text-xs disabled:opacity-100', wordC)}>{wordShown}</button>
       {tailOut}
     </p>
   );
 };
 
-export const HomeCard = ({ subject, time, isWard = false, subtitle, tag, sessionId, dateStr, mode, isSGT = false, sgtId }: HomeCardProps) => {
+export const HomeCard = ({ subject, time, isWard = false, subtitle, tag, sessionId, dateStr, mode, isSGT = false, sgtId, readOnly = false }: HomeCardProps) => {
   const { subjects, wards, homeSelections, finishedMap, updateHomeSelection, preferredPercentage, getHomeSelection } = useAttendance();
   const { subjectMode, customSubjects, customWards, userAddedSubjects, presetTimetable, presetWardSchedule, getCurrentPresetWard, getSubjectPlannedTotal, getPresetWardTotalPlanned, getCustomWardTotalPlanned, getSubjectIdByName } = useCustomData();
   const activeDateStr = dateStr || getCurrentDateStr();
@@ -365,12 +365,12 @@ export const HomeCard = ({ subject, time, isWard = false, subtitle, tag, session
   };
 
   const handleSelection = (sel: 'off' | 'missed' | 'attended') => {
-    if (effectiveMode !== 'today' || !attendanceKey || isVacationOrExamPeriod) return;
+    if (readOnly || effectiveMode !== 'today' || !attendanceKey || isVacationOrExamPeriod) return;
     if (isFinished && !currentSelection) return;
     setPendingSelection(sel);
   };
   const handleConfirmSelection = () => {
-    if (!pendingSelection || !attendanceKey) return;
+    if (readOnly || !pendingSelection || !attendanceKey) return;
     const sel = pendingSelection;
     setPendingSelection(null);
     setEcgPhase(sel);
@@ -384,7 +384,7 @@ export const HomeCard = ({ subject, time, isWard = false, subtitle, tag, session
     ecgTimeoutRef.current = window.setTimeout(() => { setEcgPhase(null); ecgTimeoutRef.current = null; }, 1500);
   };
   const handleUndoTap = () => {
-    if (!attendanceKey) return;
+    if (readOnly || !attendanceKey) return;
     if (!undoPending) { setUndoPending(true); return; }
     setUndoPending(false);
     if (currentSelection) {
@@ -432,6 +432,8 @@ export const HomeCard = ({ subject, time, isWard = false, subtitle, tag, session
     <ThreeDContainer className="h-11 w-full items-center justify-center border-warning/35 bg-warning/8 text-xs font-extrabold text-warning">
       Vacation / Exam Period
     </ThreeDContainer>
+  ) : readOnly ? (
+    <div className="flex h-11 w-full items-center justify-center rounded-xl border border-border/60 bg-muted/25 px-2 text-center text-[10px] font-bold text-muted-foreground">Read-only while Logbook is on</div>
   ) : ecgPhase ? (
     <div className={cn('w-full h-12 rounded-xl border relative overflow-hidden flex items-center justify-center gap-2', selBg(ecgPhase), selColor(ecgPhase))}>
       <svg className="absolute inset-0 w-full h-full opacity-40" preserveAspectRatio="none" viewBox="0 0 100 40">
@@ -503,7 +505,7 @@ export const HomeCard = ({ subject, time, isWard = false, subtitle, tag, session
                 undoPending ? (
                   <button type="button" onClick={handleUndoTap} className="text-[11px] font-extrabold text-rose-500 leading-tight mt-1 animate-pulse cursor-pointer">Confirm Undo?</button>
                 ) : (
-                  <TypedLine key={`${activeDateStr}-${markCount}`} selection={currentSelection} classNumber={displayClassNumber} planned={totalPlannedClasses} animate onStatusTap={handleUndoTap} />
+                  <TypedLine key={`${activeDateStr}-${markCount}`} selection={currentSelection} classNumber={displayClassNumber} planned={totalPlannedClasses} animate onStatusTap={handleUndoTap} interactive={!readOnly} />
                 )
               )}
               {effectiveMode === 'today' && !currentSelection && (
@@ -547,7 +549,6 @@ export const HomeCard = ({ subject, time, isWard = false, subtitle, tag, session
 export interface BlockAttendanceCardProps {
   department: string;
   sessionLabel: string;
-  time: string;
   dateStr: string;
   value?: 'attended' | 'missed' | 'off';
   currentPercentage: number;
@@ -557,7 +558,7 @@ export interface BlockAttendanceCardProps {
 }
 
 /** Block Posting's independent mark card, styled and confirmed like HomeCard. */
-export const BlockAttendanceCard = ({ department, sessionLabel, time, dateStr, value, currentPercentage, preferredPercentage, disabled = false, onChange }: BlockAttendanceCardProps) => {
+export const BlockAttendanceCard = ({ department, sessionLabel, dateStr, value, currentPercentage, preferredPercentage, disabled = false, onChange }: BlockAttendanceCardProps) => {
   const [pendingSelection, setPendingSelection] = useState<'off' | 'missed' | 'attended' | null>(null);
   const [ecgPhase, setEcgPhase] = useState<'off' | 'missed' | 'attended' | null>(null);
   const [animationCount, setAnimationCount] = useState(0);
@@ -608,10 +609,10 @@ export const BlockAttendanceCard = ({ department, sessionLabel, time, dateStr, v
         <div className="min-w-0 flex-1">
           <span className="mb-1 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">Block</span>
           <h3 className="truncate text-xl font-bold leading-tight text-foreground">{department}</h3>
-          <p className="text-sm leading-tight text-muted-foreground">{sessionLabel} · {time}</p>
+          <p className="text-sm leading-tight text-muted-foreground">{sessionLabel}</p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          {value && !disabled && <button type="button" aria-label={`Undo ${statusLabel} mark for ${department}, ${sessionLabel}`} onClick={() => { setPendingSelection(null); setEcgPhase(null); onChange(null); triggerConfirmationFeedback('info'); }} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[9px] font-extrabold text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-500 active:scale-95"><Undo2 className="h-3 w-3" />Undo</button>}
+          {value && !disabled && <button type="button" aria-label={`Undo ${statusLabel} mark for ${department}, ${sessionLabel}`} onClick={() => { setPendingSelection(null); setEcgPhase(null); onChange(null); triggerConfirmationFeedback('info'); }} className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/80 px-2 py-1 text-[9px] font-extrabold text-muted-foreground shadow-sm transition-colors hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-500 active:scale-95"><Undo2 className="h-3 w-3" />Undo</button>}
           <ThreeDContainer className="h-14 w-24 shrink-0 items-center justify-center"><span className={cn('text-lg font-bold', currentPercentage >= preferredPercentage ? 'text-success' : 'text-destructive')}>{Math.round(currentPercentage)}%</span></ThreeDContainer>
         </div>
       </div>

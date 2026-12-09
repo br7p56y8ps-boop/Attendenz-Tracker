@@ -427,7 +427,7 @@ function buildOccurrences(input: {
   horizonEnd.setDate(horizonEnd.getDate() + HORIZON_DAYS - 1);
   const todayKey = localDateString(today);
   const horizonEndKey = localDateString(horizonEnd);
-  for (const placement of input.blockConfig.placements) {
+  for (const placement of (input.blockConfig.logbookEnabled ? input.blockConfig.placements : [])) {
     const progress = blockProgress.get(placement.departmentId);
     const departmentName = departmentNames.get(placement.departmentId) || 'Department';
     for (const session of getBlockPlannedSessions(placement, input.subjectMode)) {
@@ -745,7 +745,7 @@ export function ReminderSyncProvider({ children }: { children: ReactNode }) {
           allScheduledClasses: preferences.allScheduledClasses && preferences.dailyScheduleGroupEnabled,
           unmarkedAttendanceToday: preferences.unmarkedAttendanceToday && preferences.attendanceGroupEnabled,
           updateAvailable: preferences.updateAvailable && preferences.updatesGroupEnabled,
-          blockPlacementReminder: preferences.blockPlacementReminder,
+          blockPlacementReminder: preferences.blockPlacementReminder && blockPosting.config.logbookEnabled,
           leadMinutes: preferences.leadMinutes,
           nightlyReminderTime: preferences.nightlyReminderTime,
         },

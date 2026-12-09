@@ -43,6 +43,7 @@ export interface BlockPlacement {
 export interface BlockPostingConfig {
   initialized: boolean;
   placements: BlockPlacement[];
+  logbookEnabled: boolean;
 }
 
 export interface BlockPostingAttendance {
@@ -71,7 +72,7 @@ export interface BlockPlacementReminder {
 
 const CONFIG_KEY = 'att_block_posting_config_v2';
 const ATTENDANCE_KEY = 'att_block_posting_attendance_v2';
-const EMPTY_CONFIG: BlockPostingConfig = { initialized: false, placements: [] };
+const EMPTY_CONFIG: BlockPostingConfig = { initialized: false, placements: [], logbookEnabled: false };
 
 type BlockPostingContextValue = {
   config: BlockPostingConfig;
@@ -115,7 +116,10 @@ export function BlockPostingProvider({ children }: { children: ReactNode }) {
         rosterDutyRules: Array.isArray(item.rosterDutyRules) ? item.rosterDutyRules : [],
       }))
       : [];
-    setConfig({ initialized: savedConfig.initialized === true, placements });
+    const logbookEnabled = typeof savedConfig.logbookEnabled === 'boolean'
+      ? savedConfig.logbookEnabled
+      : placements.length > 0;
+    setConfig({ initialized: savedConfig.initialized === true, placements, logbookEnabled });
     setAttendance(readObject<Record<string, BlockPostingAttendance>>(ATTENDANCE_KEY, {}));
     setHydrated(true);
   }, []);
@@ -228,6 +232,7 @@ function addCalendarDays(date: string, days: number): string {
 }
 
 export function getNextBlockPlacementReminder(config: BlockPostingConfig, today: string): BlockPlacementReminder | null {
+  if (config.logbookEnabled === false) return null;
   const candidates = config.placements
     .filter(placement => placement.endDate > today)
     .filter(placement => !config.placements.some(next => next.startDate > placement.endDate))

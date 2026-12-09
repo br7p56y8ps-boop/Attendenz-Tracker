@@ -1,4 +1,4 @@
-import { Trash2, Sparkles, AlertCircle, Camera as SnapshotIcon, RefreshCw, Download, Send, FileText, Database, FileSpreadsheet, Info, Upload, Vibrate, Volume2, Bell, Type, Palette, PanelBottom } from 'lucide-react';
+import { Trash2, Sparkles, AlertCircle, Camera as SnapshotIcon, RefreshCw, Download, Send, FileText, Database, FileSpreadsheet, Info, Upload, Vibrate, Volume2, Bell, Type, Palette, PanelBottom, ClipboardCheck } from 'lucide-react';
 import { createSnapshot, getSnapshots, restoreSnapshot, clearLocalCache, autoSnapshotOnLoad, exportDataAsJSON, importDataFromJSON, Snapshot, shareDataAsJSON } from '../utils/snapshotUtils';
 import { assertBackupSize, validateBackupPayload, MAX_BACKUP_BYTES } from '../utils/dataTransferSecurity';
 import React, { useRef, useState, useEffect } from 'react';
@@ -180,6 +180,7 @@ export default function Settings() {
   const { username, updateUsername, profileImage, updateProfileImage, isPersistentStorage, requestPersistentStorage } = useAuth();
   const [, setLocation] = useLocation();
   const blockPosting = useBlockPosting();
+  const [logbookModeMessage, setLogbookModeMessage] = useState<boolean | null>(null);
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(username);
   const [identityKeyboardInset, setIdentityKeyboardInset] = useState(0);
@@ -991,11 +992,11 @@ export default function Settings() {
 
   const [backupTransferOpen, setBackupTransferOpen] = useState(false);
   useEffect(() => {
-    const modalOpen = Boolean(isEditingName || showDeleteDataDialog || showUpdatePrompt || pendingPct !== null || snapshotToRestore || snapshotToDelete || activeSettingModal || backupTransferOpen || restoreConfirmType);
+    const modalOpen = Boolean(isEditingName || showDeleteDataDialog || showUpdatePrompt || pendingPct !== null || snapshotToRestore || snapshotToDelete || activeSettingModal || backupTransferOpen || restoreConfirmType || logbookModeMessage !== null);
     if (!modalOpen) return;
     lockScroll();
     return () => unlockScroll();
-  }, [isEditingName, showDeleteDataDialog, showUpdatePrompt, pendingPct, snapshotToRestore, snapshotToDelete, activeSettingModal, backupTransferOpen, restoreConfirmType]);
+  }, [isEditingName, showDeleteDataDialog, showUpdatePrompt, pendingPct, snapshotToRestore, snapshotToDelete, activeSettingModal, backupTransferOpen, restoreConfirmType, logbookModeMessage]);
 
   return (
     <Layout>
@@ -1029,6 +1030,11 @@ export default function Settings() {
           <StickySectionLabel label="App Settings" stackIndex={2} zClass="z-30" />
           <div className="bg-card/80 backdrop-blur-xl border border-border/70 rounded-2xl shadow-sm overflow-hidden">
             <div className="divide-y divide-border/40">
+              <div className="flex items-center gap-3 p-3.5 sm:p-4">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary"><ClipboardCheck className="h-4 w-4" /></span>
+                <span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-foreground">Block Posting Logbook</span><span className="mt-0.5 block text-[10px] leading-relaxed text-muted-foreground">Track Block Posting and optional Roster Duty attendance.</span></span>
+                <SettingToggle checked={blockPosting.config.logbookEnabled} onChange={enabled => { blockPosting.updateConfig(current => ({ ...current, logbookEnabled: enabled })); setLogbookModeMessage(enabled); }} label="Block Posting Logbook" disabled={!blockPosting.hydrated} />
+              </div>
               <SettingRow icon={<Vibrate className="w-4 h-4" />} title="Feedback & Sounds" description="Choose how Attendenz responds after you save or mark attendance" tone="violet" onClick={() => setActiveSettingModal('feedback')} />
               <SettingRow icon={<Type className="w-4 h-4" />} title="Fonts" description="Choose and apply a readable app font" tone="violet" onClick={() => setActiveSettingModal('font')} />
               <SettingRow icon={<Palette className="w-4 h-4" />} title="Theme & Appearance" description="Choose light/dark mode and an accent color" tone="primary" onClick={() => setActiveSettingModal('theme')} />
@@ -1049,6 +1055,11 @@ export default function Settings() {
             </div>
           </div>
         </div>
+
+          <ModalSheet open={logbookModeMessage !== null} onClose={() => setLogbookModeMessage(null)} ariaLabel="Block Posting Logbook setting updated" maxWidth="max-w-sm" header={<div className="text-center"><span className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primary"><ClipboardCheck className="h-5 w-5" /></span><h3 className="text-sm font-bold text-foreground">Block Posting Logbook {logbookModeMessage ? 'On' : 'Off'}</h3></div>} bodyClassName="space-y-4 p-5 text-center">
+            <p className="text-xs leading-relaxed text-muted-foreground">{logbookModeMessage ? 'On — Show and mark Block Logbook. Academic and Clinical attendance stays visible for reference.' : 'Off — Logbook is hidden from Home. Academic and Clinical attendance works normally.'}</p>
+            <button type="button" onClick={() => setLogbookModeMessage(null)} className="action-button action-button--neutral w-full">Got it</button>
+          </ModalSheet>
 
           <ModalSheet open={backupTransferOpen} onClose={() => setBackupTransferOpen(false)} ariaLabel="Backup and transfer" maxWidth="max-w-lg" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">Backup / Transfer</h3><p className="mt-1 text-[10px] text-muted-foreground">Complete app backup keeps both Preset and Custom workspaces.</p></div>} bodyClassName="p-6 space-y-4 text-left">
 

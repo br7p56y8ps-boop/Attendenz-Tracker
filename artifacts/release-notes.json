@@ -400,5 +400,27 @@
         "summary": "Today at a Glance now prioritizes whether Academic, Clinical, or Block work still has planned sessions, rather than whether today's item was marked."
       }
     ]
+  },
+  "1.7.8": {
+    "upgrades": [
+      {
+        "title": "Choose when to use the Block Logbook",
+        "summary": "Turn Logbook on to mark Block Posting and Roster Duty; Academic and Clinical stays visible as a read-only reference. Turn it off to mark Academic and Clinical normally."
+      },
+      {
+        "title": "Manage department placements",
+        "summary": "Remove a Logbook placement from Settings after reviewing the confirmation about its roster schedule and attendance history."
+      }
+    ],
+    "fixes": [
+      {
+        "title": "Keep Logbook date scrolling contained",
+        "summary": "The page stays in place while date cards scroll inside their own area; session labels and Undo controls are more compact."
+      },
+      {
+        "title": "Keep Today at a Glance schedule-led",
+        "summary": "Items with planned sessions stay in chronological order when marked, with status colors restored and items without planned sessions grouped below."
+      }
+    ]
   }
 }

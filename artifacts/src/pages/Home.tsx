@@ -14,7 +14,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { idbGet } from '@/lib/idb';
 import { DASHBOARD_ACTIVITY_UPDATED_EVENT, mergeDashboardActivities, type DashboardActivityItem } from '@/lib/activity';
 import { shortenSubject } from '@/components/HomeCard';
-import { useBlockPosting, BLOCK_POSTING_DEPARTMENTS, blockAttendanceKey, calculateBlockProgress, getNextBlockPlacementReminder, getRosterRulesForDate, placementIsActive } from '@/contexts/BlockPostingContext';
+import { useBlockPosting, BLOCK_POSTING_DEPARTMENTS, blockAttendanceKey, calculateBlockProgress, getNextBlockPlacementReminder, getBlockPlannedSessions, getRosterRulesForDate, placementIsActive } from '@/contexts/BlockPostingContext';
 
 const DAY_ABBRS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -416,7 +416,7 @@ export default function Home() {
   const todayDayEntries = buildDayEntries(todayStr, today, today.getDay(), DAY_ABBRS[today.getDay()]);
 
   const cardMode: 'today' | 'past' | 'future' = isTodaySelected ? 'today' : isPast ? 'past' : 'future';
-  const isCompletedPlannedEntry = (entry: DayEntry, dateStr = selectedDateStr): boolean => {
+  const isCompletedPlannedEntry = (entry: DayEntry, dateStr = selectedDateStr, ignoreDateMarks = false): boolean => {
     if (entry.kind !== 'card' || !entry.card) return false;
     const c = entry.card;
     const vacationPeriods = c.isWard
@@ -435,7 +435,9 @@ export default function Home() {
         })();
     if (!id) return false;
     const record = c.isWard ? wards[id] : subjects[id];
-    const conducted = (record?.attended || 0) + (record?.missed || 0);
+    const dateMarkPrefix = `${dateStr}-${id}-`;
+    const marksOnDate = ignoreDateMarks ? Object.entries(homeSelections).reduce((count, [key, selection]) => count + (key.startsWith(dateMarkPrefix) && (selection === 'attended' || selection === 'missed') ? 1 : 0), 0) : 0;
+    const conducted = Math.max(0, (record?.attended || 0) + (record?.missed || 0) - marksOnDate);
     const planned = c.isWard
       ? subjectMode === 'custom'
         ? (() => { const ward = customWards.find(w => w.name.toLowerCase() === (c.subtitle || c.subject).toLowerCase()); return ward ? getCustomWardTotalPlanned(ward.startDate, ward.endDate, ward.vacationPeriods) : 0; })()
@@ -594,10 +596,10 @@ export default function Home() {
   };
   const glanceEntries = dashboardClassEntries
     .sort((a, b) => {
-      const completedOrder = Number(isCompletedPlannedEntry(a, todayStr)) - Number(isCompletedPlannedEntry(b, todayStr));
+      const completedOrder = Number(isCompletedPlannedEntry(a, todayStr, true)) - Number(isCompletedPlannedEntry(b, todayStr, true));
       return completedOrder || ((rangeStartMinutes(a.time) ?? 1440) - (rangeStartMinutes(b.time) ?? 1440));
     });
-  const blockEntriesForDate = (dateStr: string) => blockConfig.placements.flatMap(placement => {
+  const blockEntriesForDate = (dateStr: string) => !blockConfig.logbookEnabled ? [] : blockConfig.placements.flatMap(placement => {
     if (!placementIsActive(placement, dateStr)) return [];
     const weekday = new Date(`${dateStr}T12:00:00`).getDay();
     const postingScheduled = subjectMode === 'custom' || weekday !== 5;
@@ -609,25 +611,27 @@ export default function Home() {
   });
   const blockTodayEntries = blockEntriesForDate(todayStr);
   const blockProgressMetrics = calculateBlockProgress(blockConfig, blockAttendance, subjectMode);
-  const blockDepartmentIsFinished = (departmentId: string) => {
-    const metric = blockProgressMetrics.find(item => item.departmentId === departmentId);
-    return Boolean(metric && metric.remaining <= 0);
+  const blockHasPlannedSessionOnOrAfter = (placementId: string, dateStr: string) => {
+    const placement = blockConfig.placements.find(item => item.id === placementId);
+    return Boolean(placement && getBlockPlannedSessions(placement, subjectMode).some(session => session.date >= dateStr));
   };
   const glanceTimeline = [
-    ...glanceEntries.map(entry => ({ type: 'academic' as const, entry, completed: isCompletedPlannedEntry(entry, todayStr), time: entry.time })),
-    ...blockTodayEntries.map(entry => ({ type: 'block' as const, entry, completed: blockDepartmentIsFinished(entry.departmentId), time: entry.time })),
+    ...glanceEntries.map(entry => ({ type: 'academic' as const, entry, completed: isCompletedPlannedEntry(entry, todayStr, true), time: entry.time })),
+    ...blockTodayEntries.map(entry => ({ type: 'block' as const, entry, completed: !blockHasPlannedSessionOnOrAfter(entry.placementId, todayStr), time: entry.time })),
   ].sort((a, b) => Number(a.completed) - Number(b.completed) || (rangeStartMinutes(a.time) ?? 1440) - (rangeStartMinutes(b.time) ?? 1440));
   const blockTomorrowEntries = blockEntriesForDate(tomorrowDateStr);
   const standardTomorrowPreview = tomorrowEntries[0]?.holiday ? tomorrowEntries[0].holiday : tomorrowSubject ? `First: ${shortenSubject(tomorrowSubject)} (${getDashboardSubjectKind(tomorrowSubject, { isWard: tomorrowIsWard, isSGT: tomorrowEntries[0]?.isSGT, isIntegrated: tomorrowEntries[0]?.isIntegrated }, subjectRegistry)})` : '';
   const blockTomorrowDepartments = [...new Set(blockTomorrowEntries.map(item => item.department))];
-  const hasTomorrowPreview = Boolean(standardTomorrowPreview || blockTomorrowDepartments.length);
-  const blockNeedAttention = blockProgressMetrics.filter(item =>
+  const hasTomorrowPreview = blockConfig.logbookEnabled
+    ? blockTomorrowDepartments.length > 0
+    : Boolean(standardTomorrowPreview);
+  const blockNeedAttention = blockConfig.logbookEnabled ? blockProgressMetrics.filter(item =>
     item.conducted > 0
     && item.currentPercentage < preferredPercentage
     && blockConfig.placements.some(placement => placement.departmentId === item.departmentId && placement.endDate >= todayStr)
-  );
-  const blockMaximumPossible = blockProgressMetrics.filter(item => item.conducted > 0 && item.remaining > 0);
-  const blockPlacementReminder = getNextBlockPlacementReminder(blockConfig, todayStr);
+  ) : [];
+  const blockMaximumPossible = blockConfig.logbookEnabled ? blockProgressMetrics.filter(item => item.conducted > 0 && item.remaining > 0) : [];
+  const blockPlacementReminder = blockConfig.logbookEnabled ? getNextBlockPlacementReminder(blockConfig, todayStr) : null;
   const resolveSubjectAlert = (storageKey: string) => {
     const registryRef = subjectRegistry.find(ref => getCanonicalAttendanceKey(ref).toLowerCase() === storageKey.trim().toLowerCase());
     if (!registryRef) {
@@ -844,7 +848,7 @@ export default function Home() {
                   const entry = row.entry;
                   const completed = row.completed;
                   const statusLabel = entry.status === 'attended' ? 'Attended' : entry.status === 'missed' ? 'Bunked' : entry.status === 'off' ? 'Off' : 'Not Marked Yet';
-                  const statusColor = completed ? entry.status === 'attended' ? 'text-emerald-500' : entry.status === 'missed' ? 'text-rose-500' : 'text-amber-500' : 'text-muted-foreground';
+                  const statusColor = entry.status === 'attended' ? 'text-emerald-500' : entry.status === 'missed' ? 'text-rose-500' : entry.status === 'off' ? 'text-amber-500' : 'text-muted-foreground';
                   return <button type="button" key={`block-${entry.placementId}-${entry.kind}`} onClick={() => setLocation('/block-posting')} className={cn('relative flex w-full min-w-0 items-center gap-x-2 text-left', completed && 'opacity-55')}>
                     <span className={cn('absolute -left-[0.6875rem] top-1/2 h-2 w-2 -translate-y-1/2 rounded-full border-2 border-card', completed ? 'bg-muted-foreground' : 'bg-primary')} />
                     <span className="flex min-w-0 flex-1 flex-col"><span className="break-words text-[10px] font-bold leading-3 text-foreground">{entry.department}</span><span className="mt-0.5 inline-flex items-center gap-1 text-[8px] font-semibold leading-3 text-muted-foreground"><span className="rounded bg-primary/10 px-1 py-px text-[7px] font-black uppercase text-primary">Block</span>{entry.kind === 'roster-duty' && <span>Roster Duty</span>}</span></span>
@@ -869,15 +873,15 @@ export default function Home() {
           </div>
         </section>
         <div className="col-start-2 flex flex-col gap-3">
-          <button type="button" onClick={() => { setSelectedDateStr(todayStr); setShowMarkAttendance(true); }} className="h-24 min-h-0 flex-none overflow-hidden rounded-2xl border border-primary/30 bg-primary/10 p-3 text-left transition-transform active:scale-[0.98]"><ClipboardCheck className="h-5 w-5 shrink-0 text-primary" /><p className="mt-2 text-sm font-extrabold text-foreground">Mark Attendance</p><p className="mt-1 text-[11px] leading-snug text-muted-foreground">{dashboardClassEntries.filter(entry => !isCompletedPlannedEntry(entry, todayStr)).length > 0 ? `${dashboardClassEntries.filter(entry => !isCompletedPlannedEntry(entry, todayStr)).length} Classes today` : 'No classes scheduled today.'}</p></button>
-          <button type="button" onClick={() => { if (tomorrowEntries.length === 0 && blockTomorrowEntries.length > 0) { setLocation('/block-posting'); return; } setSelectedDateStr(toDateString(addDays(today, 1))); setShowMarkAttendance(true); }} className="h-24 min-h-0 flex-none overflow-hidden rounded-2xl border border-border bg-card p-2 text-left transition-transform active:scale-[0.98]"><MoonStar className="h-4 w-4 shrink-0 text-muted-foreground" /><p className="mt-1 text-xs font-extrabold text-foreground">Tomorrow Class</p><div className="mt-1 max-h-9 min-w-0 space-y-0.5 overflow-y-auto overscroll-contain text-[9px] leading-snug text-muted-foreground [scrollbar-width:none]">{standardTomorrowPreview && <span className="block whitespace-normal break-words">{standardTomorrowPreview}</span>}{blockTomorrowDepartments.length > 0 && <span className="block whitespace-normal break-words"><span className="inline-block whitespace-nowrap">Block Posting:&nbsp;{shortenSubject(blockTomorrowDepartments[0])}</span>{blockTomorrowDepartments.length > 1 && <span> · +{blockTomorrowDepartments.length - 1} more</span>}</span>}{!hasTomorrowPreview && <span className="block whitespace-normal break-words">No classes or Block placements scheduled for tomorrow.</span>}</div></button>
+          <button type="button" onClick={() => { setSelectedDateStr(todayStr); setShowMarkAttendance(true); }} className="h-24 min-h-0 flex-none overflow-hidden rounded-2xl border border-primary/30 bg-primary/10 p-3 text-left transition-transform active:scale-[0.98]"><ClipboardCheck className="h-5 w-5 shrink-0 text-primary" /><p className="mt-2 text-sm font-extrabold text-foreground">{blockConfig.logbookEnabled ? 'View Attendance' : 'Mark Attendance'}</p><p className="mt-1 text-[11px] leading-snug text-muted-foreground">{blockConfig.logbookEnabled ? 'Academic and Clinical' : dashboardClassEntries.filter(entry => !isCompletedPlannedEntry(entry, todayStr)).length > 0 ? `${dashboardClassEntries.filter(entry => !isCompletedPlannedEntry(entry, todayStr)).length} Classes today` : 'No classes scheduled today.'}</p></button>
+          <button type="button" onClick={() => { if (blockConfig.logbookEnabled) { setLocation(`/block-posting?date=${tomorrowDateStr}`); return; } setSelectedDateStr(tomorrowDateStr); setShowMarkAttendance(true); }} className="h-24 min-h-0 flex-none overflow-hidden rounded-2xl border border-border bg-card p-2 text-left transition-transform active:scale-[0.98]"><MoonStar className="h-4 w-4 shrink-0 text-muted-foreground" /><p className="mt-1 text-xs font-extrabold text-foreground">Tomorrow Class</p><div className="mt-1 max-h-9 min-w-0 space-y-0.5 overflow-y-auto overscroll-contain text-[9px] leading-snug text-muted-foreground [scrollbar-width:none]">{!blockConfig.logbookEnabled && standardTomorrowPreview && <span className="block whitespace-normal break-words">{standardTomorrowPreview}</span>}{blockConfig.logbookEnabled && blockTomorrowDepartments.length > 0 && <span className="block whitespace-normal break-words"><span className="inline-block whitespace-nowrap">Block Posting:&nbsp;{shortenSubject(blockTomorrowDepartments[0])}</span>{blockTomorrowDepartments.length > 1 && <span> · +{blockTomorrowDepartments.length - 1} more</span>}</span>}{!hasTomorrowPreview && <span className="block whitespace-normal break-words">{blockConfig.logbookEnabled ? 'No Block Posting scheduled for tomorrow.' : 'No classes scheduled for tomorrow.'}</span>}</div></button>
         </div>
       </div>
-      <button type="button" onClick={() => setLocation('/block-posting')} className="glass-card flex w-full items-center gap-3 rounded-2xl border border-primary/35 bg-card p-4 text-left transition-transform active:scale-[0.99]">
+      {blockConfig.logbookEnabled && <button type="button" onClick={() => setLocation('/block-posting')} className="glass-card flex w-full items-center gap-3 rounded-2xl border border-primary/35 bg-card p-4 text-left transition-transform active:scale-[0.99]">
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-primary/25 bg-primary/10 text-primary"><ClipboardCheck className="h-6 w-6" /></span>
         <span className="min-w-0 flex-1"><strong className="block text-sm font-extrabold text-foreground">Block Posting Logbook</strong><span className="mt-1 block text-[10px] leading-relaxed text-muted-foreground">Separate department rotations and attendance, with optional roster-duty tracking.</span>{blockPlacementReminder?.reminderDate === todayStr && <span className="mt-2 block rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-2 text-[10px] font-bold leading-relaxed text-amber-800 dark:text-amber-200">Reminder: {blockPlacementReminder.departmentName} ends tomorrow. Add the next placement in Logbook Settings.</span>}</span>
         <span className="shrink-0 rounded-xl bg-primary px-3 py-2 text-[10px] font-extrabold text-primary-foreground">Open</span>
-      </button>
+      </button>}
       <section className="glass-card rounded-2xl border border-border p-4">
         <div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">Recent Activity</h2></div>
         {!hasRecentActivity ? (
@@ -956,7 +960,7 @@ export default function Home() {
       mainClassName="!overflow-hidden"
       contentClassName="h-full min-h-0 flex flex-col"
       headerTitle={showMarkAttendance ? 'Attendance' : undefined}
-      headerDescription={showMarkAttendance ? 'Mark and review classes for the selected date' : undefined}
+      headerDescription={showMarkAttendance ? (blockConfig.logbookEnabled ? 'Academic and Clinical attendance for reference' : 'Mark and review classes for the selected date') : undefined}
       headerContent={!showMarkAttendance ? <div className="flex items-center justify-between gap-3 min-h-0">
         <div className="min-w-0 flex flex-col">
           <span className="text-[11px] sm:text-xs font-medium text-muted-foreground truncate">{timeOfDay},</span>
@@ -1058,6 +1062,7 @@ export default function Home() {
                   mode={cardMode}
                   isSGT={c.isSGT}
                   sgtId={c.sgtId}
+                  readOnly={blockConfig.logbookEnabled}
                 />
               );
             })}
@@ -1068,7 +1073,7 @@ export default function Home() {
                   {visibleEntries.completed.map(entry => {
                     if (entry.kind === 'holiday') return null;
                     const c = entry.card!;
-                    return <HomeCard key={entry.id} subject={c.subject} time={c.time} isWard={c.isWard} title={c.title} subtitle={c.subtitle} tag={c.tag} tagColor={c.tagColor} sessionId={c.sessionId} dateStr={selectedDateStr} mode={cardMode} isSGT={c.isSGT} sgtId={c.sgtId} />;
+                    return <HomeCard key={entry.id} subject={c.subject} time={c.time} isWard={c.isWard} title={c.title} subtitle={c.subtitle} tag={c.tag} tagColor={c.tagColor} sessionId={c.sessionId} dateStr={selectedDateStr} mode={cardMode} isSGT={c.isSGT} sgtId={c.sgtId} readOnly={blockConfig.logbookEnabled} />;
                   })}
                 </div>
               </section>

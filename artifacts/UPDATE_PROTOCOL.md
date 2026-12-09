@@ -8,12 +8,12 @@ The current configuration is:
 
 ```json
 {
-  "version": "1.7.7",
+  "version": "1.7.8",
   "releaseType": "minor",
   "updateMode": "manual",
   "updateProtocol": 2,
-  "automaticFromVersion": "1.7.7",
-  "summary": "Smarter planned-session ordering, clearer Block labels, finished-subject alert filtering, and refreshed Block Logbook and progress views."
+  "automaticFromVersion": "1.7.8",
+  "summary": "Student-controlled Logbook tracking, clearer attendance cards, and more consistent Home attendance ordering."
 }
 ```
 
