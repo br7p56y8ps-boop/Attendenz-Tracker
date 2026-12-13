@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useMemo, useRef,
 import { storageSetItem, storageRemoveItem, storageSetItemChecked, storageCommitChecked } from '@/lib/idb';
 import { snapshotBeforeEdit, snapshotDayComplete } from '@/utils/snapshotUtils';
 import { useCustomData } from '@/contexts/CustomDataContext';
+import { CATEGORIES, INTEGRATED_SUBJECTS, WARD_SUBJECTS } from '@/lib/constants';
 
 export type AttendanceData = { attended: number; missed: number };
 export type SelectionType = 'off' | 'missed' | 'attended';
@@ -34,6 +35,7 @@ interface AttendanceContextType {
   removeWardData: (wardName: string, canonicalKey?: string) => void;
   removeAttendanceByKey: (key: string) => void;
   removeAttendanceEntitiesForMode: (mode: 'preloaded' | 'custom', entities: Array<{ key: string; type: 'subject' | 'ward'; legacyKey?: string }>) => void;
+  clearPresetAttendance: (domain: 'academic' | 'clinical') => Promise<void>;
   getHomeSelection: (dateStr: string, subjectKey: string, sessionId?: string, isWard?: boolean) => SelectionType | undefined;
 }
 
@@ -741,6 +743,88 @@ export const AttendanceProvider = ({ children }: { children: ReactNode }) => {
     }
   });
 
+  const clearPresetAttendance = useStableCallback(async (domain: 'academic' | 'clinical'): Promise<void> => {
+    if (subjectMode !== 'preloaded') return;
+    const presetKinds = domain === 'academic' ? new Set(['preset-academic', 'integrated']) : new Set(['preset-ward']);
+    const refs = subjectRegistry.filter(ref => ref.domain === domain && presetKinds.has(ref.kind));
+    if (refs.length === 0) return;
+
+    const aliases = new Set<string>();
+    const selectionAliases = new Set<string>();
+    const builtInNames = domain === 'academic'
+      ? [...CATEGORIES.flatMap(category => category.subjects), ...INTEGRATED_SUBJECTS]
+      : WARD_SUBJECTS;
+    for (const ref of refs) {
+      const canonical = getCanonicalAttendanceKey(ref);
+      const originalName = builtInNames.find(subject => subject.id === ref.id)?.name;
+      const names = [ref.name, originalName].filter((name): name is string => Boolean(name));
+      const base = stripRegistryPrefix(ref.id);
+      const idAliases = domain === 'academic'
+        ? [canonical, ref.id, base, `academic:${base}`, `acad:${base}`, `int:${base}`]
+        : [canonical, ref.id, base, `ward:${base}`, `ward-${base}`, `ward_${base}`];
+      const nameAliases = names.flatMap(name => domain === 'academic'
+        ? [name, `academic:${name}`, `academic-${name}`, `academic_${name}`, `acad:${name}`, `acad-${name}`, `int:${name}`]
+        : [name, `ward:${name}`, `ward-${name}`, `ward_${name}`]);
+      const values = [...idAliases, ...nameAliases];
+      idAliases.filter(value => value.trim().toLowerCase() !== base.trim().toLowerCase()).forEach(value => selectionAliases.add(value.trim().toLowerCase()));
+      for (const name of names) {
+        const normalizedName = name.trim().toLowerCase();
+        const nameRefCount = subjectRegistry.filter(candidate => candidate.name.trim().toLowerCase() === normalizedName).length;
+        if (nameRefCount === 1) selectionAliases.add(normalizedName);
+        nameAliases.filter(value => value.trim().toLowerCase() !== normalizedName).forEach(value => selectionAliases.add(value.trim().toLowerCase()));
+      }
+      values.forEach(value => aliases.add(value.trim().toLowerCase()));
+    }
+    const keys = getStorageKeys(subjectMode);
+    const readMap = <T,>(key: string): Record<string, T> => {
+      try { return JSON.parse(localStorage.getItem(key) || '{}') as Record<string, T>; } catch { return {}; }
+    };
+    const subjectData = readMap<AttendanceData>(keys.subjectsKey);
+    const wardData = readMap<AttendanceData>(keys.wardsKey);
+    const selectionData = readMap<SelectionType>(keys.homeSelectionsKey);
+    const finishedData = readMap<boolean>(keys.finishedMapKey);
+    const targetData = domain === 'academic' ? subjectData : wardData;
+    let targetChanged = false;
+    for (const key of Object.keys(targetData)) {
+      if (aliases.has(key.trim().toLowerCase())) {
+        delete targetData[key];
+        targetChanged = true;
+      }
+    }
+    const nextFinished = { ...finishedData };
+    let finishedChanged = false;
+    for (const key of Object.keys(nextFinished)) {
+      if (selectionAliases.has(key.trim().toLowerCase())) {
+        delete nextFinished[key];
+        finishedChanged = true;
+      }
+    }
+    const nextSelections = { ...selectionData };
+    let selectionsChanged = false;
+    for (const key of Object.keys(nextSelections)) {
+      const match = key.match(/^(\d{4}-\d{2}-\d{2})([-_])(.*)$/);
+      if (!match) continue;
+      const [, , separator, rest] = match;
+      if ([...selectionAliases].some(alias => rest.toLowerCase() === alias || rest.toLowerCase().startsWith(`${alias}${separator}`))) {
+        delete nextSelections[key];
+        selectionsChanged = true;
+      }
+    }
+    if (!targetChanged && !finishedChanged && !selectionsChanged) return;
+
+    snapshotBeforeEdit(`Clear preset ${domain} attendance`);
+    const entries: Array<[string, string]> = [];
+    if (domain === 'academic' && targetChanged) entries.push([keys.subjectsKey, JSON.stringify(subjectData)]);
+    if (domain === 'clinical' && targetChanged) entries.push([keys.wardsKey, JSON.stringify(wardData)]);
+    if (finishedChanged) entries.push([keys.finishedMapKey, JSON.stringify(nextFinished)]);
+    if (selectionsChanged) entries.push([keys.homeSelectionsKey, JSON.stringify(nextSelections)]);
+    await storageCommitChecked(entries);
+    if (domain === 'academic' && targetChanged) setSubjects(subjectData);
+    if (domain === 'clinical' && targetChanged) setWards(wardData);
+    if (finishedChanged) setFinishedMap(nextFinished);
+    if (selectionsChanged) setHomeSelections(nextSelections);
+  });
+
   const getHomeSelection = useStableCallback((
     dateStr: string,
     subjectKey: string,
@@ -782,6 +866,7 @@ export const AttendanceProvider = ({ children }: { children: ReactNode }) => {
     removeWardData,
     removeAttendanceByKey,
     removeAttendanceEntitiesForMode,
+    clearPresetAttendance,
     getHomeSelection,
   }), [subjects, wards, homeSelections, finishedMap, preferredPercentage]);
 

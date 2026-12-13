@@ -603,6 +603,8 @@ interface CustomDataContextType {
   updatePresetSubjectTotal: (subjectName: string, total: number) => void;
   resetPresetAcademicRoutine: () => Promise<void>;
   resetPresetWardPlacementDurations: () => Promise<void>;
+  restorePresetAcademicData: () => Promise<void>;
+  restorePresetClinicalData: () => Promise<void>;
   getSubjectPlannedTotal: (subjectName: string) => number;
   getCurrentPresetWard: (
     date?: Date
@@ -1110,8 +1112,7 @@ export const CustomDataProvider = ({ children }: { children: ReactNode }) => {
     return entries.length > 0 ? storageCommitChecked(entries) : Promise.resolve();
   };
 
-  const resetPresetAcademicRoutine = async (): Promise<void> => {
-    if (subjectMode !== 'preloaded') return;
+  const buildDefaultPresetAcademicTimetable = (): typeof TIMETABLE => {
     let nextTimetable = TIMETABLE;
     for (const subject of userAddedSubjects) {
       if (isSGTSubjectRecord(subject) || subject.subjectType === 'allied-parent') continue;
@@ -1120,6 +1121,12 @@ export const CustomDataProvider = ({ children }: { children: ReactNode }) => {
         : parseDayList(subject.days).map(day => ({ day, time: subject.time }));
       if (rows.length) nextTimetable = syncSubjectSchedules(nextTimetable, subject.name, rows);
     }
+    return nextTimetable;
+  };
+
+  const resetPresetAcademicRoutine = async (): Promise<void> => {
+    if (subjectMode !== 'preloaded') return;
+    const nextTimetable = buildDefaultPresetAcademicTimetable();
     await storageCommitChecked([[PRESET_TIMETABLE_KEY, JSON.stringify(nextTimetable)]]);
     presetTimetableRef.current = nextTimetable;
     setPresetTimetable(nextTimetable);
@@ -1142,6 +1149,44 @@ export const CustomDataProvider = ({ children }: { children: ReactNode }) => {
     const nextSchedule = sortWardEntries([...defaults, ...userAddedEntries]);
     await storageCommitChecked([[PRESET_WARD_SCHEDULE_KEY, JSON.stringify(nextSchedule)]]);
     setPresetWardSchedule(nextSchedule);
+  };
+
+  const restorePresetAcademicData = async (): Promise<void> => {
+    if (subjectMode !== 'preloaded') return;
+    const nextTimetable = buildDefaultPresetAcademicTimetable();
+    const presetNames = new Set([
+      ...CATEGORIES.flatMap(category => category.subjects.map(subject => subject.name)),
+      ...INTEGRATED_SUBJECTS.map(subject => subject.name),
+    ].map(name => name.trim().toLowerCase()));
+    const renamedNames = new Set([
+      ...Object.keys(renamedPresetSubjects),
+      ...Object.values(renamedPresetSubjects),
+    ].map(name => name.trim().toLowerCase()));
+    const nextTotals = Object.fromEntries(Object.entries(presetSubjectTotals).filter(([name]) => {
+      const normalized = name.trim().toLowerCase();
+      return !presetNames.has(normalized) && !renamedNames.has(normalized);
+    }));
+    await storageCommitChecked([
+      [PRESET_TIMETABLE_KEY, JSON.stringify(nextTimetable)],
+      [PRESET_SUBJECT_TOTALS_KEY, JSON.stringify(nextTotals)],
+      [PRESET_RENAMES_KEY, JSON.stringify({})],
+    ]);
+    presetTimetableRef.current = nextTimetable;
+    setPresetTimetable(nextTimetable);
+    setPresetSubjectTotals(nextTotals);
+    setRenamedPresetSubjects({});
+  };
+
+  const restorePresetClinicalData = async (): Promise<void> => {
+    if (subjectMode !== 'preloaded') return;
+    const userAddedEntries = presetWardSchedule.filter(entry => entry.addedByUser);
+    const nextSchedule = sortWardEntries([...defaultWardSchedule(), ...userAddedEntries]);
+    await storageCommitChecked([
+      [PRESET_WARD_SCHEDULE_KEY, JSON.stringify(nextSchedule)],
+      [PRESET_WARD_RENAMES_KEY, JSON.stringify({})],
+    ]);
+    setPresetWardSchedule(nextSchedule);
+    setRenamedPresetWards({});
   };
 
   const addCustomSubjects = useStableCallback((items: Array<Omit<CustomSubject, 'id'>>): CustomSubject[] => {
@@ -2357,7 +2402,7 @@ export const CustomDataProvider = ({ children }: { children: ReactNode }) => {
     presetWardSchedule: exposedPresetWardSchedule, presetSubjectTotals: exposedPresetSubjectTotals,
     addPresetWardEntry, updatePresetWardEntry, removePresetWardEntry, renamePresetWard,
     updatePresetTimetableSlot, removePresetTimetableSlot, movePresetTimetableSubjects, addSubjectToSlot, updatePresetWardSchedule, updatePresetSubjectTotal,
-    resetPresetAcademicRoutine, resetPresetWardPlacementDurations,
+    resetPresetAcademicRoutine, resetPresetWardPlacementDurations, restorePresetAcademicData, restorePresetClinicalData,
     getSubjectPlannedTotal, getCurrentPresetWard, getPresetWardTotalPlanned, getCustomWardTotalPlanned,
     userAddedSubjectsHydrated,
     countSGTPlannedDays, getParentOptions, isExistingParent, getAlliedChildCount,

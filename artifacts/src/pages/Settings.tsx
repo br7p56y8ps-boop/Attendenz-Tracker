@@ -62,6 +62,48 @@ function SettingRow({ icon, title, description, onClick, tone = 'primary' }: { i
 
 type NotificationChildKey = 'needAttentionSummary' | 'needAttentionSubjects' | 'safeToMiss' | 'beforeClassWarnings' | 'unmarkedAttendanceToday' | 'lastPlannedClassToday' | 'firstClassOfDay' | 'allScheduledClasses' | 'manageChanges' | 'dataTransfer' | 'updateAvailable' | 'updateCompleted';
 
+type PresetRestoreAction = 'academic-routine' | 'clinical-routine' | 'academic-data' | 'clinical-data' | 'academic-data-attendance' | 'clinical-data-attendance';
+const PRESET_RESTORE_OPTIONS: Array<{ id: PresetRestoreAction; title: string; description: string }> = [
+  { id: 'academic-routine', title: 'Restore Academic Routine', description: 'Return scheduled class days to their original days.' },
+  { id: 'clinical-routine', title: 'Restore Clinical Placement Durations', description: 'Return placement dates to their original schedule.' },
+  { id: 'academic-data', title: 'Restore Academic Data', description: 'Restore class schedules, planned totals, and subject names. Keep attendance.' },
+  { id: 'clinical-data', title: 'Restore Clinical Data', description: 'Restore placement dates, planned totals, times, and names. Keep attendance.' },
+  { id: 'academic-data-attendance', title: 'Restore Academic Data & Clear Attendance', description: 'Restore Academic defaults and clear marked attendance for app-provided subjects.' },
+  { id: 'clinical-data-attendance', title: 'Restore Clinical Data & Clear Attendance', description: 'Restore Clinical defaults and clear marked attendance for app-provided placements.' },
+];
+const PRESET_RESTORE_CONFIRMATIONS: Record<PresetRestoreAction, { title: string; message: string; button: string }> = {
+  'academic-routine': {
+    title: 'Restore Academic Routine?',
+    message: 'This returns scheduled class days for the app’s Academic subjects to their original days. Your attendance and any subjects you added will stay unchanged.',
+    button: 'Restore Class Days',
+  },
+  'clinical-routine': {
+    title: 'Restore Clinical Placement Durations?',
+    message: 'This returns dates for the app’s Clinical placements to their original schedule. Your attendance, placement times, and any placements you added will stay unchanged.',
+    button: 'Restore Placement Dates',
+  },
+  'academic-data': {
+    title: 'Restore Academic Data?',
+    message: 'This restores the original class days, planned totals, and names for the app’s Academic subjects. Your attendance and any subjects you added will stay unchanged.',
+    button: 'Restore Academic Data',
+  },
+  'clinical-data': {
+    title: 'Restore Clinical Data?',
+    message: 'This restores the original dates, planned totals, times, and names for the app’s Clinical placements. Your attendance and any subjects or placements you added will stay unchanged.',
+    button: 'Restore Clinical Data',
+  },
+  'academic-data-attendance': {
+    title: 'Restore Academic Data & Clear Attendance?',
+    message: 'This restores the original class days, planned totals, and names for the app’s Academic subjects, then clears the attendance you marked for them. Any subjects you added and their attendance will stay unchanged.',
+    button: 'Restore & Clear Attendance',
+  },
+  'clinical-data-attendance': {
+    title: 'Restore Clinical Data & Clear Attendance?',
+    message: 'This restores the original dates, planned totals, times, and names for the app’s Clinical placements, then clears the attendance you marked for them. Any subjects or placements you added and their attendance will stay unchanged.',
+    button: 'Restore & Clear Attendance',
+  },
+};
+
 type NotificationChild = { key: NotificationChildKey; title: string; description: string };
 
 function isValidNightlyReminderTime(value: string): boolean {
@@ -207,7 +249,7 @@ export default function Settings() {
     };
   }, [isEditingName]);
   const handleSaveName = () => { if (nameInput.trim()) updateUsername(nameInput.trim()); setIsEditingName(false); };
-  const { subjects, wards, homeSelections, finishedMap, preferredPercentage, setPreferredPercentage } = useAttendance();
+  const { subjects, wards, homeSelections, finishedMap, preferredPercentage, setPreferredPercentage, clearPresetAttendance } = useAttendance();
   const recordDashboardActivity = async (text: string, kind: string) => {
     try {
       const raw = await idbGet('att_dashboard_activity_v1');
@@ -230,7 +272,7 @@ export default function Settings() {
       storageSetItem(ORPHANED_RECORDS_KEY, next);
     } catch {}
   };
-  const { customSubjects, customWards, userAddedSubjects, presetWardSchedule, subjectMode, setWhatsNewOpen, getSubjectPlannedTotal, getPresetWardTotalPlanned, getCustomWardTotalPlanned, getSubjectIdByName, resetPresetAcademicRoutine, resetPresetWardPlacementDurations } = useCustomData();
+  const { customSubjects, customWards, userAddedSubjects, presetWardSchedule, subjectMode, setWhatsNewOpen, getSubjectPlannedTotal, getPresetWardTotalPlanned, getCustomWardTotalPlanned, getSubjectIdByName, resetPresetAcademicRoutine, resetPresetWardPlacementDurations, restorePresetAcademicData, restorePresetClinicalData } = useCustomData();
   const canonicalAttendanceKey = (type: 'subject' | 'ward', id: string | undefined, name: string) => {
     if (id) return type === 'ward' ? getWardAttendanceKey(id) : getAcademicAttendanceKey(id);
     quarantineUnresolvedAttendance(type, name, null);
@@ -240,7 +282,7 @@ export default function Settings() {
   const backupFileInputRef = useRef<HTMLInputElement>(null);
   const [showDeleteDataDialog, setShowDeleteDataDialog] = useState(false);
   const [showRoutineResetMenu, setShowRoutineResetMenu] = useState(false);
-  const [pendingRoutineReset, setPendingRoutineReset] = useState<'academic' | 'clinical' | null>(null);
+  const [pendingRoutineReset, setPendingRoutineReset] = useState<PresetRestoreAction | null>(null);
   const [showUpdatePrompt, setShowUpdatePrompt] = useState(false);
   const [installedVersion] = useState<string>(() => {
     localStorage.setItem('att_app_version', APP_VERSION);
@@ -627,14 +669,36 @@ export default function Settings() {
 
   const confirmRoutineReset = async () => {
     if (!pendingRoutineReset) return;
+    const action = pendingRoutineReset;
+    let presetDataRestored = false;
     try {
-      if (pendingRoutineReset === 'academic') await resetPresetAcademicRoutine();
-      else await resetPresetWardPlacementDurations();
+      if (action === 'academic-routine') await resetPresetAcademicRoutine();
+      else if (action === 'clinical-routine') await resetPresetWardPlacementDurations();
+      else if (action.startsWith('academic')) {
+        await restorePresetAcademicData();
+        presetDataRestored = true;
+        if (action === 'academic-data-attendance') await clearPresetAttendance('academic');
+      } else {
+        await restorePresetClinicalData();
+        presetDataRestored = true;
+        if (action === 'clinical-data-attendance') await clearPresetAttendance('clinical');
+      }
       setPendingRoutineReset(null);
-      notifySuccess(pendingRoutineReset === 'academic' ? 'Preset Academic scheduled days were restored.' : 'Preset Clinical placement durations were restored.');
+      const successMessage: Record<PresetRestoreAction, string> = {
+        'academic-routine': 'Academic class days restored.',
+        'clinical-routine': 'Clinical placement dates restored.',
+        'academic-data': 'Academic defaults restored. Attendance was kept.',
+        'clinical-data': 'Clinical defaults restored. Attendance was kept.',
+        'academic-data-attendance': 'Academic defaults restored and attendance cleared for app-provided subjects.',
+        'clinical-data-attendance': 'Clinical defaults restored and attendance cleared for app-provided placements.',
+      };
+      notifySuccess(successMessage[action]);
     } catch (error) {
       console.error('Routine reset failed.', error);
-      import('sonner').then(({ toast }) => toast.error('Routine reset failed. Your saved attendance was not changed.'));
+      const failedWhileClearing = presetDataRestored && action.endsWith('-attendance');
+      import('sonner').then(({ toast }) => toast.error(failedWhileClearing
+        ? 'Default settings were restored, but attendance could not be cleared. Your attendance is unchanged.'
+        : 'Could not restore the app defaults. Your attendance was not changed.'));
     }
   };
 
@@ -1036,7 +1100,7 @@ export default function Settings() {
             <SettingRow icon={<Database className="w-4 h-4" />} title="Backup / Transfer" description="Backup, restore, or transfer your complete app data." tone="blue" onClick={() => setBackupTransferOpen(true)} />
             <SettingRow icon={<SnapshotIcon className="w-4 h-4" />} title="Snapshots & Storage" description="Manage local state backups & cache" tone="primary" onClick={() => setActiveSettingModal('snapshot')} />
             <SettingRow icon={<Database className="w-4 h-4" />} title="Data Protection & Storage" description={runtimeStorageInfo.techTitle} tone="emerald" onClick={() => setActiveSettingModal('dataProtection')} />
-            <SettingRow icon={<RefreshCw className="w-4 h-4" />} title="Reset Routine" description="Restore preset Academic days or Clinical placement dates" tone="amber" onClick={() => setShowRoutineResetMenu(true)} />
+            <SettingRow icon={<RefreshCw className="w-4 h-4" />} title="Restore Academic & Clinical" description="Restore app-provided defaults; optionally clear attendance. Block Posting stays unchanged." tone="amber" onClick={() => setShowRoutineResetMenu(true)} />
           </div>
         </div>
 
@@ -1071,14 +1135,17 @@ export default function Settings() {
           </div>
         </div>
 
-          <ModalSheet open={showRoutineResetMenu} onClose={() => setShowRoutineResetMenu(false)} ariaLabel="Reset Routine" maxWidth="max-w-sm" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">Reset Routine</h3><p className="mt-1 text-[10px] text-muted-foreground">Choose which preset schedule to restore</p></div>} bodyClassName="space-y-2 p-4 text-left">
-            {subjectMode !== 'preloaded' && <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-[10px] leading-relaxed text-muted-foreground">Routine reset applies to preset subjects. Your custom routine has no app presets to restore.</p>}
-            <button type="button" disabled={subjectMode !== 'preloaded'} onClick={() => { setPendingRoutineReset('academic'); setShowRoutineResetMenu(false); }} className="w-full rounded-xl border border-border bg-card p-3 text-left text-xs font-extrabold text-foreground disabled:opacity-40">Reset Academic Routine<span className="mt-1 block text-[10px] font-medium text-muted-foreground">Restore scheduled days for preset Academic subjects.</span></button>
-            <button type="button" disabled={subjectMode !== 'preloaded'} onClick={() => { setPendingRoutineReset('clinical'); setShowRoutineResetMenu(false); }} className="w-full rounded-xl border border-border bg-card p-3 text-left text-xs font-extrabold text-foreground disabled:opacity-40">Reset Ward Placements Duration<span className="mt-1 block text-[10px] font-medium text-muted-foreground">Restore preset Clinical placement dates.</span></button>
+          <ModalSheet open={showRoutineResetMenu} onClose={() => setShowRoutineResetMenu(false)} ariaLabel="Restore Academic and Clinical" maxWidth="max-w-sm" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">Restore Academic & Clinical</h3><p className="mt-1 text-[10px] text-muted-foreground">Only app-provided subjects are affected. Block Posting stays unchanged.</p></div>} bodyClassName="space-y-2 p-4 text-left max-h-[70dvh] overflow-y-auto">
+            {subjectMode !== 'preloaded' && <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-[10px] leading-relaxed text-muted-foreground">You’re using a custom routine. Its subjects and attendance won’t be changed, and there are no app-provided subjects to restore.</p>}
+            {PRESET_RESTORE_OPTIONS.map(option => (
+              <button key={option.id} type="button" disabled={subjectMode !== 'preloaded'} onClick={() => { setPendingRoutineReset(option.id); setShowRoutineResetMenu(false); }} className="w-full rounded-xl border border-border bg-card p-3 text-left text-xs font-extrabold text-foreground disabled:opacity-40">
+                {option.title}<span className="mt-1 block text-[10px] font-medium leading-relaxed text-muted-foreground">{option.description}</span>
+              </button>
+            ))}
           </ModalSheet>
-          <ModalSheet open={pendingRoutineReset !== null} onClose={() => setPendingRoutineReset(null)} ariaLabel="Confirm routine reset" maxWidth="max-w-sm" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">Confirm Routine Reset</h3></div>} bodyClassName="space-y-3 p-4 text-left">
-            <p className="text-xs leading-relaxed text-muted-foreground">{pendingRoutineReset === 'academic' ? 'This restores the original class days for the app’s Academic subjects. Your attendance history and subjects you added will stay unchanged.' : 'This restores the original dates for the app’s ward placements. Your attendance history and placements you added will stay unchanged.'}</p>
-            <div className="flex gap-2"><button type="button" onClick={() => setPendingRoutineReset(null)} className="action-button action-button--cancel flex-1">Cancel</button><button type="button" onClick={() => void confirmRoutineReset()} className="action-button action-button--warning flex-1">{pendingRoutineReset === 'academic' ? 'Reset Class Days' : 'Reset Placement Dates'}</button></div>
+          <ModalSheet open={pendingRoutineReset !== null} onClose={() => setPendingRoutineReset(null)} ariaLabel={pendingRoutineReset ? PRESET_RESTORE_CONFIRMATIONS[pendingRoutineReset].title : 'Confirm restore'} maxWidth="max-w-sm" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">{pendingRoutineReset ? PRESET_RESTORE_CONFIRMATIONS[pendingRoutineReset].title : 'Confirm restore'}</h3></div>} bodyClassName="space-y-3 p-4 text-left">
+            {pendingRoutineReset && <p className="text-xs leading-relaxed text-muted-foreground">{PRESET_RESTORE_CONFIRMATIONS[pendingRoutineReset].message}</p>}
+            <div className="flex gap-2"><button type="button" onClick={() => setPendingRoutineReset(null)} className="action-button action-button--cancel flex-1">Cancel</button><button type="button" onClick={() => void confirmRoutineReset()} className="action-button action-button--warning flex-1 text-[10px] leading-tight">{pendingRoutineReset ? PRESET_RESTORE_CONFIRMATIONS[pendingRoutineReset].button : 'Confirm'}</button></div>
           </ModalSheet>
 
           <ModalSheet open={logbookModeMessage !== null} onClose={() => setLogbookModeMessage(null)} ariaLabel="Block Posting Logbook setting updated" maxWidth="max-w-sm" header={<div className="text-center"><span className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primary"><ClipboardCheck className="h-5 w-5" /></span><h3 className="text-sm font-bold text-foreground">Block Posting Logbook {logbookModeMessage ? 'On' : 'Off'}</h3></div>} bodyClassName="space-y-4 p-5 text-center">

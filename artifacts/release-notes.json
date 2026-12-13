@@ -425,6 +425,7 @@
   },
   "1.7.9": {
     "upgrades": [
+      { "title": "Restore Academic & Clinical data", "summary": "Restore app-provided schedules, names, and planned class totals. Keep marked attendance or choose to clear it; subjects you added stay unchanged." },
       { "title": "Track Block Posting attendance", "summary": "Keep placement attendance in a dedicated Logbook, separate from Academic and Clinical attendance." },
       { "title": "See placement progress", "summary": "Check each department’s attendance progress and get future-attendance guidance for active placements." },
       { "title": "Include roster-duty attendance", "summary": "Track roster-duty sessions with their department, and review their history alongside that placement." },
