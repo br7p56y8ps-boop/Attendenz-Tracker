@@ -234,7 +234,7 @@ function addCalendarDays(date: string, days: number): string {
 export function getNextBlockPlacementReminder(config: BlockPostingConfig, today: string): BlockPlacementReminder | null {
   if (config.logbookEnabled === false) return null;
   const candidates = config.placements
-    .filter(placement => placement.endDate > today)
+    .filter(placement => placement.endDate >= today)
     .filter(placement => !config.placements.some(next => next.startDate > placement.endDate))
     .sort((a, b) => a.endDate.localeCompare(b.endDate));
   const placement = candidates[0];

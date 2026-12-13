@@ -425,17 +425,17 @@
   },
   "1.7.9": {
     "upgrades": [
-      { "title": "Restore Academic & Clinical data", "summary": "Restore app-provided schedules, names, and planned class totals. Keep marked attendance or choose to clear it; subjects you added stay unchanged." },
+      { "title": "Restore Academic & Clinical data", "summary": "Restore schedules, names, and planned totals to Attendenz app defaults. Keep attendance or clear marked attendance for app-provided subjects; subjects you added stay unchanged. Get a local notification when the restore completes." },
       { "title": "Track Block Posting attendance", "summary": "Keep placement attendance in a dedicated Logbook, separate from Academic and Clinical attendance." },
       { "title": "See placement progress", "summary": "Check each department’s attendance progress and get future-attendance guidance for active placements." },
       { "title": "Include roster-duty attendance", "summary": "Track roster-duty sessions with their department, and review their history alongside that placement." },
       { "title": "Choose what to export", "summary": "Export Academic, Clinical, or Block Posting attendance separately, or include all your attendance records." },
-      { "title": "Reset preset routines", "summary": "Restore preset Academic schedules or Clinical placement durations to their defaults without losing attendance history." },
+      { "title": "Reset preset routines", "summary": "Restore Academic schedules or Clinical placement durations to Attendenz app defaults without losing attendance history." },
       { "title": "Make progress easier to follow", "summary": "See active placements first, with completed placements following; future-attendance guidance focuses on active placements." },
       { "title": "Personalise the app", "summary": "Choose your font, theme colors, and navigation-bar style." },
       { "title": "See your day at a glance", "summary": "Check attendance, tomorrow’s class, alerts, progress, and recent activity from Home." },
       { "title": "Get clearer progress reports", "summary": "Follow overall attendance and progress across Academic subjects, Ward, SGT, and Block Posting." },
-      { "title": "Stay on top of reminders", "summary": "Receive more relevant attendance and placement reminders." },
+      { "title": "Stay on top of reminders", "summary": "Receive relevant attendance reminders and a Block Posting reminder one day before a placement ends, with another on the end date if no later placement is scheduled." },
       { "title": "Use the app offline", "summary": "Keep your selected font and core app experience available when offline." }
     ],
     "fixes": [

@@ -143,6 +143,13 @@ try {
   assert.equal(pushCount, 5, 'the one-day-before Block placement notice should be sent remotely');
   await processDevice(updateEnv, blockDevice, Date.parse('2026-09-07T12:01:00Z'));
   assert.equal(pushCount, 5, 'the same Block placement notice should not be sent more than once per device/date');
+  await processDevice(updateEnv, blockDevice, Date.parse('2026-09-08T12:00:00Z'));
+  assert.equal(pushCount, 6, 'the Block placement end-day follow-up should be sent the day the placement ends');
+  await processDevice(updateEnv, blockDevice, Date.parse('2026-09-08T12:01:00Z'));
+  assert.equal(pushCount, 6, 'the Block placement end-day follow-up should not be sent more than once');
+  const blockWithNextPlacement = { ...blockDevice, block_reminder_id: 'placement-2', block_reminder_date: '2026-09-14', block_reminder_end_date: '2026-09-15', block_reminder_label: 'Ophthalmology' };
+  await processDevice(updateEnv, blockWithNextPlacement, Date.parse('2026-09-08T12:00:00Z'));
+  assert.equal(pushCount, 6, 'no end-day follow-up should be sent when a later placement has replaced the expiring one');
 } finally {
   globalThis.fetch = originalFetch;
 }

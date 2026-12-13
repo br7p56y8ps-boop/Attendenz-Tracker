@@ -32,6 +32,7 @@ import {
   NOTIFICATION_SETTINGS_CHANGED_EVENT,
   setNotificationPreferences,
   notifyDataTransfer,
+  notifyRestoreChange,
   type NotificationLeadMinutes,
   type NotificationPreferences,
 } from '@/lib/webPush';
@@ -60,46 +61,46 @@ function SettingRow({ icon, title, description, onClick, tone = 'primary' }: { i
   );
 }
 
-type NotificationChildKey = 'needAttentionSummary' | 'needAttentionSubjects' | 'safeToMiss' | 'beforeClassWarnings' | 'unmarkedAttendanceToday' | 'lastPlannedClassToday' | 'firstClassOfDay' | 'allScheduledClasses' | 'manageChanges' | 'dataTransfer' | 'updateAvailable' | 'updateCompleted';
+type NotificationChildKey = 'needAttentionSummary' | 'needAttentionSubjects' | 'safeToMiss' | 'beforeClassWarnings' | 'unmarkedAttendanceToday' | 'lastPlannedClassToday' | 'firstClassOfDay' | 'allScheduledClasses' | 'manageChanges' | 'dataTransfer' | 'restoreChanges' | 'updateAvailable' | 'updateCompleted';
 
 type PresetRestoreAction = 'academic-routine' | 'clinical-routine' | 'academic-data' | 'clinical-data' | 'academic-data-attendance' | 'clinical-data-attendance';
 const PRESET_RESTORE_OPTIONS: Array<{ id: PresetRestoreAction; title: string; description: string }> = [
-  { id: 'academic-routine', title: 'Restore Academic Routine', description: 'Return scheduled class days to their original days.' },
-  { id: 'clinical-routine', title: 'Restore Clinical Placement Durations', description: 'Return placement dates to their original schedule.' },
-  { id: 'academic-data', title: 'Restore Academic Data', description: 'Restore class schedules, planned totals, and subject names. Keep attendance.' },
-  { id: 'clinical-data', title: 'Restore Clinical Data', description: 'Restore placement dates, planned totals, times, and names. Keep attendance.' },
-  { id: 'academic-data-attendance', title: 'Restore Academic Data & Clear Attendance', description: 'Restore Academic defaults and clear marked attendance for app-provided subjects.' },
-  { id: 'clinical-data-attendance', title: 'Restore Clinical Data & Clear Attendance', description: 'Restore Clinical defaults and clear marked attendance for app-provided placements.' },
+  { id: 'academic-routine', title: 'Restore Academic Routine', description: 'Restore class days to Attendenz app defaults.' },
+  { id: 'academic-data', title: 'Restore Academic Data', description: 'Restore class days, planned totals, and subject names to Attendenz app defaults. Keep attendance.' },
+  { id: 'academic-data-attendance', title: 'Restore Academic Data & Clear Attendance', description: 'Restore Attendenz app defaults and clear attendance for app-provided subjects.' },
+  { id: 'clinical-routine', title: 'Restore Clinical Placement Durations', description: 'Restore placement dates to Attendenz app defaults.' },
+  { id: 'clinical-data', title: 'Restore Clinical Data', description: 'Restore placement dates, planned totals, times, and names to Attendenz app defaults. Keep attendance.' },
+  { id: 'clinical-data-attendance', title: 'Restore Clinical Data & Clear Attendance', description: 'Restore Attendenz app defaults and clear attendance for app-provided placements.' },
 ];
 const PRESET_RESTORE_CONFIRMATIONS: Record<PresetRestoreAction, { title: string; message: string; button: string }> = {
   'academic-routine': {
     title: 'Restore Academic Routine?',
-    message: 'This returns scheduled class days for the app’s Academic subjects to their original days. Your attendance and any subjects you added will stay unchanged.',
+    message: 'This restores scheduled class days for app-provided Academic subjects to Attendenz app defaults. Your attendance and any subjects you added will stay unchanged.',
     button: 'Restore Class Days',
   },
   'clinical-routine': {
     title: 'Restore Clinical Placement Durations?',
-    message: 'This returns dates for the app’s Clinical placements to their original schedule. Your attendance, placement times, and any placements you added will stay unchanged.',
+    message: 'This restores dates for app-provided Clinical placements to Attendenz app defaults. Your attendance, placement times, and any placements you added will stay unchanged.',
     button: 'Restore Placement Dates',
   },
   'academic-data': {
     title: 'Restore Academic Data?',
-    message: 'This restores the original class days, planned totals, and names for the app’s Academic subjects. Your attendance and any subjects you added will stay unchanged.',
+    message: 'This restores class days, planned totals, and names for app-provided Academic subjects to Attendenz app defaults. Your attendance and any subjects you added will stay unchanged.',
     button: 'Restore Academic Data',
   },
   'clinical-data': {
     title: 'Restore Clinical Data?',
-    message: 'This restores the original dates, planned totals, times, and names for the app’s Clinical placements. Your attendance and any subjects or placements you added will stay unchanged.',
+    message: 'This restores dates, planned totals, times, and names for app-provided Clinical placements to Attendenz app defaults. Your attendance and any subjects or placements you added will stay unchanged.',
     button: 'Restore Clinical Data',
   },
   'academic-data-attendance': {
     title: 'Restore Academic Data & Clear Attendance?',
-    message: 'This restores the original class days, planned totals, and names for the app’s Academic subjects, then clears the attendance you marked for them. Any subjects you added and their attendance will stay unchanged.',
+    message: 'This restores class days, planned totals, and names for app-provided Academic subjects to Attendenz app defaults, then clears the attendance you marked for them. Any subjects you added and their attendance will stay unchanged.',
     button: 'Restore & Clear Attendance',
   },
   'clinical-data-attendance': {
     title: 'Restore Clinical Data & Clear Attendance?',
-    message: 'This restores the original dates, planned totals, times, and names for the app’s Clinical placements, then clears the attendance you marked for them. Any subjects or placements you added and their attendance will stay unchanged.',
+    message: 'This restores dates, planned totals, times, and names for app-provided Clinical placements to Attendenz app defaults, then clears the attendance you marked for them. Any subjects or placements you added and their attendance will stay unchanged.',
     button: 'Restore & Clear Attendance',
   },
 };
@@ -128,6 +129,7 @@ const DAILY_SCHEDULE_CHILDREN: NotificationChild[] = [
 const ACTIVITY_CHILDREN: NotificationChild[] = [
   { key: 'manageChanges', title: 'Changes Made in Manage', description: 'Local in-app notification after a change in Manage is saved.' },
   { key: 'dataTransfer', title: 'Routine or App Data Transfer', description: 'Local in-app notification after routine or app data transfer completes.' },
+  { key: 'restoreChanges', title: 'Restore Changes', description: 'Local notification after Academic or Clinical data is restored.' },
 ];
 
 const UPDATE_CHILDREN: NotificationChild[] = [
@@ -693,6 +695,7 @@ export default function Settings() {
         'clinical-data-attendance': 'Clinical defaults restored and attendance cleared for app-provided placements.',
       };
       notifySuccess(successMessage[action]);
+      void notifyRestoreChange(successMessage[action]);
     } catch (error) {
       console.error('Routine reset failed.', error);
       const failedWhileClearing = presetDataRestored && action.endsWith('-attendance');
@@ -1100,7 +1103,7 @@ export default function Settings() {
             <SettingRow icon={<Database className="w-4 h-4" />} title="Backup / Transfer" description="Backup, restore, or transfer your complete app data." tone="blue" onClick={() => setBackupTransferOpen(true)} />
             <SettingRow icon={<SnapshotIcon className="w-4 h-4" />} title="Snapshots & Storage" description="Manage local state backups & cache" tone="primary" onClick={() => setActiveSettingModal('snapshot')} />
             <SettingRow icon={<Database className="w-4 h-4" />} title="Data Protection & Storage" description={runtimeStorageInfo.techTitle} tone="emerald" onClick={() => setActiveSettingModal('dataProtection')} />
-            <SettingRow icon={<RefreshCw className="w-4 h-4" />} title="Restore Academic & Clinical" description="Restore app-provided defaults; optionally clear attendance. Block Posting stays unchanged." tone="amber" onClick={() => setShowRoutineResetMenu(true)} />
+            <SettingRow icon={<RefreshCw className="w-4 h-4" />} title="Restore Academic & Clinical" description="Restore Attendenz app defaults; optionally clear attendance." tone="amber" onClick={() => setShowRoutineResetMenu(true)} />
           </div>
         </div>
 
@@ -1135,7 +1138,7 @@ export default function Settings() {
           </div>
         </div>
 
-          <ModalSheet open={showRoutineResetMenu} onClose={() => setShowRoutineResetMenu(false)} ariaLabel="Restore Academic and Clinical" maxWidth="max-w-sm" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">Restore Academic & Clinical</h3><p className="mt-1 text-[10px] text-muted-foreground">Only app-provided subjects are affected. Block Posting stays unchanged.</p></div>} bodyClassName="space-y-2 p-4 text-left max-h-[70dvh] overflow-y-auto">
+          <ModalSheet open={showRoutineResetMenu} onClose={() => setShowRoutineResetMenu(false)} ariaLabel="Restore Academic and Clinical" maxWidth="max-w-sm" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">Restore Academic & Clinical</h3><p className="mt-1 text-[10px] text-muted-foreground">Only app-provided subjects are affected.</p></div>} bodyClassName="space-y-2 p-4 text-left max-h-[70dvh] overflow-y-auto">
             {subjectMode !== 'preloaded' && <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-[10px] leading-relaxed text-muted-foreground">You’re using a custom routine. Its subjects and attendance won’t be changed, and there are no app-provided subjects to restore.</p>}
             {PRESET_RESTORE_OPTIONS.map(option => (
               <button key={option.id} type="button" disabled={subjectMode !== 'preloaded'} onClick={() => { setPendingRoutineReset(option.id); setShowRoutineResetMenu(false); }} className="w-full rounded-xl border border-border bg-card p-3 text-left text-xs font-extrabold text-foreground disabled:opacity-40">
@@ -1358,8 +1361,8 @@ export default function Settings() {
                           )}
                         </div>
                         <NotificationGroupCard title="Attendance & Risk Reminders" description="Nightly, before-class, and unmarked-attendance alerts." expanded={Boolean(expandedNotificationGroups.attendance)} onExpand={() => toggleNotificationGroup('attendance')} children={ATTENDANCE_REMINDER_CHILDREN} disabled={notificationControlsDisabled} leadMinutes={notificationPreferences.leadMinutes} onLeadMinutesChange={value => updateNotificationPreference('leadMinutes', value)} nightlyReminderTime={notificationPreferences.nightlyReminderTime} onNightlyReminderTimeChange={value => updateNotificationPreference('nightlyReminderTime', value)} getChildChecked={key => Boolean(notificationPreferences[key])} onChildChange={(key, value) => updateNotificationToggle(key, value)} />
-                        <NotificationGroupCard title="Daily Schedule Reminders" description="Upcoming schedule reminders." expanded={Boolean(expandedNotificationGroups.dailySchedule)} onExpand={() => toggleNotificationGroup('dailySchedule')} children={DAILY_SCHEDULE_CHILDREN} extraContent={<div className={cn('flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-background/50 p-2.5', notificationControlsDisabled && 'opacity-50')}><span className="min-w-0"><span className="block text-[11px] font-semibold text-foreground">Block Posting placement reminder</span><span className="mt-0.5 block text-[10px] leading-relaxed text-muted-foreground">Remote push one day before a placement ends when no later department has been scheduled.</span></span><SettingToggle checked={notificationPreferences.blockPlacementReminder} onChange={value => updateNotificationPreference('blockPlacementReminder', value)} label="Block Posting placement reminder" disabled={notificationControlsDisabled} /></div>} disabled={notificationControlsDisabled} getChildChecked={key => Boolean(notificationPreferences[key])} onChildChange={(key, value) => updateNotificationToggle(key, value)} />
-                        <NotificationGroupCard title="Activity & Data Changes" description="Local confirmations for routine and data changes." expanded={Boolean(expandedNotificationGroups.activity)} onExpand={() => toggleNotificationGroup('activity')} children={ACTIVITY_CHILDREN} disabled={notificationControlsDisabled} getChildChecked={key => Boolean(notificationPreferences[key])} onChildChange={(key, value) => updateNotificationToggle(key, value)} />
+                        <NotificationGroupCard title="Daily Schedule Reminders" description="Upcoming schedule reminders." expanded={Boolean(expandedNotificationGroups.dailySchedule)} onExpand={() => toggleNotificationGroup('dailySchedule')} children={DAILY_SCHEDULE_CHILDREN} extraContent={<div className={cn('flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-background/50 p-2.5', notificationControlsDisabled && 'opacity-50')}><span className="min-w-0"><span className="block text-[11px] font-semibold text-foreground">Block Posting placement reminder</span><span className="mt-0.5 block text-[10px] leading-relaxed text-muted-foreground">Remote reminders one day before and on a placement’s end date if no later department is scheduled.</span></span><SettingToggle checked={notificationPreferences.blockPlacementReminder} onChange={value => updateNotificationPreference('blockPlacementReminder', value)} label="Block Posting placement reminder" disabled={notificationControlsDisabled} /></div>} disabled={notificationControlsDisabled} getChildChecked={key => Boolean(notificationPreferences[key])} onChildChange={(key, value) => updateNotificationToggle(key, value)} />
+                        <NotificationGroupCard title="App & Data Changes" description="Local notifications for saved changes, transfers, and restores." expanded={Boolean(expandedNotificationGroups.activity)} onExpand={() => toggleNotificationGroup('activity')} children={ACTIVITY_CHILDREN} disabled={notificationControlsDisabled} getChildChecked={key => Boolean(notificationPreferences[key])} onChildChange={(key, value) => updateNotificationToggle(key, value)} />
                         <NotificationGroupCard title="App Updates" description="Local update notices and confirmations." expanded={Boolean(expandedNotificationGroups.updates)} onExpand={() => toggleNotificationGroup('updates')} children={UPDATE_CHILDREN} disabled={notificationControlsDisabled} getChildChecked={key => Boolean(notificationPreferences[key])} onChildChange={(key, value) => updateNotificationToggle(key, value)} />
                       </div>
                     )}

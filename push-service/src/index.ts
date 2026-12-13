@@ -646,6 +646,10 @@ async function processDevice(env: Env, device: DeviceRow, scheduledAt: number): 
     const endDate = device.block_reminder_end_date ? new Date(`${device.block_reminder_end_date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'tomorrow';
     await deliverIfNew(env, device, `${device.device_id}:block-placement:${device.block_reminder_id}:${device.block_reminder_date}`, 'Block Placement Ends Tomorrow', `${device.block_reminder_label} placement ends tomorrow (${endDate}). Open the Block Posting Logbook to add the next department placement.`, `${DEFAULT_ALLOWED_ORIGIN}/block-posting`);
   }
+  if (device.notifications_enabled && device.block_placement_reminder_enabled && device.block_reminder_id && device.block_reminder_end_date === clock.date && device.block_reminder_label) {
+    const endDate = new Date(`${device.block_reminder_end_date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    await deliverIfNew(env, device, `${device.device_id}:block-placement-ending:${device.block_reminder_id}:${device.block_reminder_end_date}`, 'Block Placement Ends Today', `${device.block_reminder_label} placement ends today (${endDate}), and no later department has been added. Open the Block Posting Logbook to add the next placement.`, `${DEFAULT_ALLOWED_ORIGIN}/block-posting`);
+  }
   const nightlyReminderMinute = parseReminderTime(device.nightly_reminder_time || '23:30');
   const currentMinute = clock.hour * 60 + clock.minute;
   const nightlyWindow = isWithinNightlyWindow(currentMinute, nightlyReminderMinute);
