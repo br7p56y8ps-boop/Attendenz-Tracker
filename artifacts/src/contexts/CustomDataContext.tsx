@@ -601,6 +601,8 @@ interface CustomDataContextType {
     eveningTime?: string
   ) => void;
   updatePresetSubjectTotal: (subjectName: string, total: number) => void;
+  resetPresetAcademicRoutine: () => Promise<void>;
+  resetPresetWardPlacementDurations: () => Promise<void>;
   getSubjectPlannedTotal: (subjectName: string) => number;
   getCurrentPresetWard: (
     date?: Date
@@ -1106,6 +1108,40 @@ export const CustomDataProvider = ({ children }: { children: ReactNode }) => {
       entries.push([PRESET_SUBJECT_TOTALS_KEY, JSON.stringify(patch.presetSubjectTotals)]);
     }
     return entries.length > 0 ? storageCommitChecked(entries) : Promise.resolve();
+  };
+
+  const resetPresetAcademicRoutine = async (): Promise<void> => {
+    if (subjectMode !== 'preloaded') return;
+    let nextTimetable = TIMETABLE;
+    for (const subject of userAddedSubjects) {
+      if (isSGTSubjectRecord(subject) || subject.subjectType === 'allied-parent') continue;
+      const rows: ScheduleRowInput[] = subject.schedules?.length
+        ? subject.schedules.map(schedule => ({ day: schedule.day, start: schedule.start, end: schedule.end }))
+        : parseDayList(subject.days).map(day => ({ day, time: subject.time }));
+      if (rows.length) nextTimetable = syncSubjectSchedules(nextTimetable, subject.name, rows);
+    }
+    await storageCommitChecked([[PRESET_TIMETABLE_KEY, JSON.stringify(nextTimetable)]]);
+    presetTimetableRef.current = nextTimetable;
+    setPresetTimetable(nextTimetable);
+  };
+
+  const resetPresetWardPlacementDurations = async (): Promise<void> => {
+    if (subjectMode !== 'preloaded') return;
+    const userAddedEntries = presetWardSchedule.filter(entry => entry.addedByUser);
+    const existingPresets = presetWardSchedule.filter(entry => !entry.addedByUser);
+    const defaults = defaultWardSchedule().map((entry, index) => {
+      const sameWard = existingPresets.filter(current => current.ward.toLowerCase() === entry.ward.toLowerCase());
+      const occurrence = WARD_SCHEDULE.slice(0, index + 1).filter(item => item.ward.toLowerCase() === entry.ward.toLowerCase()).length - 1;
+      const current = sameWard[occurrence] || existingPresets[index];
+      return {
+        ...entry,
+        morningTime: current?.morningTime || entry.morningTime,
+        eveningTime: current?.eveningTime || entry.eveningTime,
+      };
+    });
+    const nextSchedule = sortWardEntries([...defaults, ...userAddedEntries]);
+    await storageCommitChecked([[PRESET_WARD_SCHEDULE_KEY, JSON.stringify(nextSchedule)]]);
+    setPresetWardSchedule(nextSchedule);
   };
 
   const addCustomSubjects = useStableCallback((items: Array<Omit<CustomSubject, 'id'>>): CustomSubject[] => {
@@ -2321,6 +2357,7 @@ export const CustomDataProvider = ({ children }: { children: ReactNode }) => {
     presetWardSchedule: exposedPresetWardSchedule, presetSubjectTotals: exposedPresetSubjectTotals,
     addPresetWardEntry, updatePresetWardEntry, removePresetWardEntry, renamePresetWard,
     updatePresetTimetableSlot, removePresetTimetableSlot, movePresetTimetableSubjects, addSubjectToSlot, updatePresetWardSchedule, updatePresetSubjectTotal,
+    resetPresetAcademicRoutine, resetPresetWardPlacementDurations,
     getSubjectPlannedTotal, getCurrentPresetWard, getPresetWardTotalPlanned, getCustomWardTotalPlanned,
     userAddedSubjectsHydrated,
     countSGTPlannedDays, getParentOptions, isExistingParent, getAlliedChildCount,

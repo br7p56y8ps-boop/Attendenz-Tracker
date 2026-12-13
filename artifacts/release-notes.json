@@ -422,5 +422,29 @@
         "summary": "Items with planned sessions stay in chronological order when marked, with status colors restored and items without planned sessions grouped below."
       }
     ]
+  },
+  "1.7.9": {
+    "upgrades": [
+      { "title": "Track Block Posting attendance", "summary": "Keep placement attendance in a dedicated Logbook, separate from Academic and Clinical attendance." },
+      { "title": "See placement progress", "summary": "Check each department’s attendance progress and get future-attendance guidance for active placements." },
+      { "title": "Include roster-duty attendance", "summary": "Track roster-duty sessions with their department, and review their history alongside that placement." },
+      { "title": "Choose what to export", "summary": "Export Academic, Clinical, or Block Posting attendance separately, or include all your attendance records." },
+      { "title": "Reset preset routines", "summary": "Restore preset Academic schedules or Clinical placement durations to their defaults without losing attendance history." },
+      { "title": "Make progress easier to follow", "summary": "See active placements first, with completed placements following; future-attendance guidance focuses on active placements." },
+      { "title": "Personalise the app", "summary": "Choose your font, theme colors, and navigation-bar style." },
+      { "title": "See your day at a glance", "summary": "Check attendance, tomorrow’s class, alerts, progress, and recent activity from Home." },
+      { "title": "Get clearer progress reports", "summary": "Follow overall attendance and progress across Academic subjects, Ward, SGT, and Block Posting." },
+      { "title": "Stay on top of reminders", "summary": "Receive more relevant attendance and placement reminders." },
+      { "title": "Use the app offline", "summary": "Keep your selected font and core app experience available when offline." }
+    ],
+    "fixes": [
+      { "title": "A clearer attendance view", "summary": "Unscheduled Clinical rotations no longer appear." },
+      { "title": "A tidier Logbook", "summary": "Roster-duty details stay tucked away in placement settings until you add or edit them." },
+      { "title": "A simpler Dashboard shortcut", "summary": "The Dashboard button now has a pill-shaped design." },
+      { "title": "More dependable daily lists", "summary": "Today’s schedule prioritises sessions that still have planned attendance, in time order." },
+      { "title": "Smoother screens", "summary": "Scrolling, pop-ups, date selection, and confirmation messages behave more consistently." },
+      { "title": "More reliable records", "summary": "Attendance history, undo and redo, reminders, and data restore are more dependable." },
+      { "title": "A clearer Manage tab", "summary": "Schedule windows, controls, and section labels are easier to use." }
+    ]
   }
 }

@@ -344,7 +344,6 @@ export default function Home() {
 
   const schedule = subjectMode === 'preloaded' ? (presetTimetable[selectedDayOfWeek] || []) : [];
   const isFridayPreset = subjectMode === 'preloaded' && selectedDayOfWeek === 5;
-  const hasAnything = !isFridayPreset && (schedule.length > 0 || todayCustomSubjects.length > 0 || (currentWard && !isWardHoliday));
   const fullDateDisplay = selectedDate.toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
@@ -360,6 +359,13 @@ export default function Home() {
       || Boolean(getSubjectIdByName(name, 'academic'));
   };
   const isKnownWardEntry = (name: string) => Boolean(getSubjectIdByName(name, 'clinical')) || customWards.some(ward => ward.name.trim().toLowerCase() === name.trim().toLowerCase());
+  const hasVisibleScheduledEntry = schedule.some(slot => {
+    if (slot.type === 'ward' || slot.type === 'ward_replacement') {
+      return Boolean(currentWard && (isWardHoliday || isKnownWardEntry(currentWard)));
+    }
+    return slot.subjects.some(isKnownAcademicEntry);
+  });
+  const hasAnything = !isFridayPreset && (hasVisibleScheduledEntry || todayCustomSubjects.length > 0);
 
   const buildDayEntries = (targetDateStr: string, targetDate: Date, targetDayOfWeek: number, targetDayAbbr: string): DayEntry[] => {
     const targetCustomWard = subjectMode === 'custom'
@@ -1001,7 +1007,7 @@ export default function Home() {
         <div className="home-date-wheel-float" aria-label="Choose date">
           {dateWheel}
         </div>
-        <button type="button" onClick={() => setShowMarkAttendance(false)} className="mb-2 self-start text-xs font-bold text-primary">← Dashboard</button>
+        <button type="button" onClick={() => setShowMarkAttendance(false)} className="mb-2 inline-flex min-h-9 self-start items-center rounded-full border border-primary/25 bg-primary/10 px-4 text-xs font-bold text-primary transition-colors hover:bg-primary/15">← Dashboard</button>
         <div className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-0 scroll-fade-viewport scroll-reachability">
         {/* ── Content ── */}
         {!hasAnything ? (
@@ -1037,11 +1043,10 @@ export default function Home() {
           <div className="space-y-4 pt-1">
             {visibleEntries.pending.map(entry => {
               if (entry.kind === 'holiday') {
+                if (!isWardHoliday) return null;
                 return (
                   <div key={entry.id} className="bg-card rounded-2xl p-5 border border-border">
-                    <h3 className="text-lg font-semibold text-foreground">
-                      Clinical Rotation: {isWardHoliday ? 'Holiday' : 'Not scheduled'}
-                    </h3>
+                    <h3 className="text-lg font-semibold text-foreground">Clinical Rotation: Holiday</h3>
                     <p className="text-muted-foreground text-sm mt-1">{entry.holidayTime}</p>
                   </div>
                 );

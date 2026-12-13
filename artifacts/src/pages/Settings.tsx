@@ -230,7 +230,7 @@ export default function Settings() {
       storageSetItem(ORPHANED_RECORDS_KEY, next);
     } catch {}
   };
-  const { customSubjects, customWards, userAddedSubjects, presetWardSchedule, subjectMode, setWhatsNewOpen, getSubjectPlannedTotal, getPresetWardTotalPlanned, getCustomWardTotalPlanned, getSubjectIdByName } = useCustomData();
+  const { customSubjects, customWards, userAddedSubjects, presetWardSchedule, subjectMode, setWhatsNewOpen, getSubjectPlannedTotal, getPresetWardTotalPlanned, getCustomWardTotalPlanned, getSubjectIdByName, resetPresetAcademicRoutine, resetPresetWardPlacementDurations } = useCustomData();
   const canonicalAttendanceKey = (type: 'subject' | 'ward', id: string | undefined, name: string) => {
     if (id) return type === 'ward' ? getWardAttendanceKey(id) : getAcademicAttendanceKey(id);
     quarantineUnresolvedAttendance(type, name, null);
@@ -239,6 +239,8 @@ export default function Settings() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const backupFileInputRef = useRef<HTMLInputElement>(null);
   const [showDeleteDataDialog, setShowDeleteDataDialog] = useState(false);
+  const [showRoutineResetMenu, setShowRoutineResetMenu] = useState(false);
+  const [pendingRoutineReset, setPendingRoutineReset] = useState<'academic' | 'clinical' | null>(null);
   const [showUpdatePrompt, setShowUpdatePrompt] = useState(false);
   const [installedVersion] = useState<string>(() => {
     localStorage.setItem('att_app_version', APP_VERSION);
@@ -486,7 +488,7 @@ export default function Settings() {
 
   const [exportFormat, setExportFormat] = useState<'pdf' | 'excel' | 'csv'>('pdf');
   const [exportScope, setExportScope] = useState<'complete' | 'subject' | 'custom' | 'semester'>('complete');
-  const [exportSelectedSubject, setExportSelectedSubject] = useState<string>('');
+  const [exportSelectedCategory, setExportSelectedCategory] = useState<string>('');
   const [exportStartDate, setExportStartDate] = useState<string>('');
   const [exportEndDate, setExportEndDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [exportSemester, setExportSemester] = useState<string>('Current Month');
@@ -623,6 +625,19 @@ export default function Settings() {
     }));
   };
 
+  const confirmRoutineReset = async () => {
+    if (!pendingRoutineReset) return;
+    try {
+      if (pendingRoutineReset === 'academic') await resetPresetAcademicRoutine();
+      else await resetPresetWardPlacementDurations();
+      setPendingRoutineReset(null);
+      notifySuccess(pendingRoutineReset === 'academic' ? 'Preset Academic scheduled days were restored.' : 'Preset Clinical placement durations were restored.');
+    } catch (error) {
+      console.error('Routine reset failed.', error);
+      import('sonner').then(({ toast }) => toast.error('Routine reset failed. Your saved attendance was not changed.'));
+    }
+  };
+
   const handleExecuteExport = async () => {
     setExportMsg('');
     const rawItems: Array<{ name: string; category?: string; attended: number; total: number; plannedTotal: number; sgtId?: string; isWard?: boolean; attendanceKey?: string; finished?: boolean }> = [];
@@ -689,22 +704,21 @@ export default function Settings() {
     let filteredItems = rawItems;
     let filterTitle = 'Complete Attendance';
     if (exportScope === 'subject') {
-      if (!exportSelectedSubject) {
-        setExportMsg('Please select a subject or ward first.');
+      if (!exportSelectedCategory) {
+        setExportMsg('Please choose an attendance category first.');
         return;
       }
-      const [type, value] = exportSelectedSubject.split(':');
-      if (type === 'subject') {
-        filteredItems = rawItems.filter(i => i.name === value && !i.name.endsWith('(SGT)') && !i.name.endsWith('(Ward)'));
-        filterTitle = value;
-      } else if (type === 'sgt') {
-        filteredItems = rawItems.filter(i => i.sgtId === value);
-        filterTitle = filteredItems.length > 0 ? filteredItems[0].name : value;
-      } else if (type === 'ward') {
-        filteredItems = rawItems.filter(i => i.name === `${value} (Ward)`);
-        filterTitle = `${value} (Ward)`;
+      if (exportSelectedCategory === 'academic') {
+        filteredItems = rawItems.filter(item => !item.isWard && !item.sgtId);
+        filterTitle = 'Academic Attendance';
+      } else if (exportSelectedCategory === 'clinical') {
+        filteredItems = rawItems.filter(item => Boolean(item.isWard || item.sgtId));
+        filterTitle = 'Clinical Attendance';
+      } else if (exportSelectedCategory === 'block') {
+        filteredItems = [];
+        filterTitle = 'Block Posting Attendance';
       } else {
-        setExportMsg('Invalid subject selection.');
+        setExportMsg('Please choose a valid attendance category.');
         return;
       }
     } else if (exportScope === 'custom') {
@@ -748,7 +762,7 @@ export default function Settings() {
       ? { start: exportStartDate, end: exportEndDate }
       : semesterDates ? { start: semesterDates.s, end: semesterDates.e } : null;
     const blockStats = new Map<string, { attended: number; missed: number; planned: number }>();
-    if (exportScope !== 'subject') blockPosting.config.placements.forEach(placement => {
+    if (exportScope !== 'subject' || exportSelectedCategory === 'block') blockPosting.config.placements.forEach(placement => {
       const sessions = getBlockPlannedSessions(placement, subjectMode).filter(session => !blockDateRange || (session.date >= blockDateRange.start && session.date <= blockDateRange.end));
       const stats = blockStats.get(placement.departmentId) || { attended: 0, missed: 0, planned: 0 };
       sessions.forEach(session => {
@@ -1022,6 +1036,7 @@ export default function Settings() {
             <SettingRow icon={<Database className="w-4 h-4" />} title="Backup / Transfer" description="Backup, restore, or transfer your complete app data." tone="blue" onClick={() => setBackupTransferOpen(true)} />
             <SettingRow icon={<SnapshotIcon className="w-4 h-4" />} title="Snapshots & Storage" description="Manage local state backups & cache" tone="primary" onClick={() => setActiveSettingModal('snapshot')} />
             <SettingRow icon={<Database className="w-4 h-4" />} title="Data Protection & Storage" description={runtimeStorageInfo.techTitle} tone="emerald" onClick={() => setActiveSettingModal('dataProtection')} />
+            <SettingRow icon={<RefreshCw className="w-4 h-4" />} title="Reset Routine" description="Restore preset Academic days or Clinical placement dates" tone="amber" onClick={() => setShowRoutineResetMenu(true)} />
           </div>
         </div>
 
@@ -1055,6 +1070,16 @@ export default function Settings() {
             </div>
           </div>
         </div>
+
+          <ModalSheet open={showRoutineResetMenu} onClose={() => setShowRoutineResetMenu(false)} ariaLabel="Reset Routine" maxWidth="max-w-sm" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">Reset Routine</h3><p className="mt-1 text-[10px] text-muted-foreground">Choose which preset schedule to restore</p></div>} bodyClassName="space-y-2 p-4 text-left">
+            {subjectMode !== 'preloaded' && <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-[10px] leading-relaxed text-muted-foreground">Routine reset applies to preset subjects. Your custom routine has no app presets to restore.</p>}
+            <button type="button" disabled={subjectMode !== 'preloaded'} onClick={() => { setPendingRoutineReset('academic'); setShowRoutineResetMenu(false); }} className="w-full rounded-xl border border-border bg-card p-3 text-left text-xs font-extrabold text-foreground disabled:opacity-40">Reset Academic Routine<span className="mt-1 block text-[10px] font-medium text-muted-foreground">Restore scheduled days for preset Academic subjects.</span></button>
+            <button type="button" disabled={subjectMode !== 'preloaded'} onClick={() => { setPendingRoutineReset('clinical'); setShowRoutineResetMenu(false); }} className="w-full rounded-xl border border-border bg-card p-3 text-left text-xs font-extrabold text-foreground disabled:opacity-40">Reset Ward Placements Duration<span className="mt-1 block text-[10px] font-medium text-muted-foreground">Restore preset Clinical placement dates.</span></button>
+          </ModalSheet>
+          <ModalSheet open={pendingRoutineReset !== null} onClose={() => setPendingRoutineReset(null)} ariaLabel="Confirm routine reset" maxWidth="max-w-sm" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">Confirm Routine Reset</h3></div>} bodyClassName="space-y-3 p-4 text-left">
+            <p className="text-xs leading-relaxed text-muted-foreground">{pendingRoutineReset === 'academic' ? 'Preset Academic subjects’ scheduled days will return to the app defaults.' : 'Preset Clinical ward placement dates will return to the app defaults.'} Attendance records and user-added subjects’ schedules or durations will stay unchanged.</p>
+            <div className="flex gap-2"><button type="button" onClick={() => setPendingRoutineReset(null)} className="action-button action-button--cancel flex-1">Cancel</button><button type="button" onClick={() => void confirmRoutineReset()} className="action-button action-button--warning flex-1">Reset Routine</button></div>
+          </ModalSheet>
 
           <ModalSheet open={logbookModeMessage !== null} onClose={() => setLogbookModeMessage(null)} ariaLabel="Block Posting Logbook setting updated" maxWidth="max-w-sm" header={<div className="text-center"><span className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primary"><ClipboardCheck className="h-5 w-5" /></span><h3 className="text-sm font-bold text-foreground">Block Posting Logbook {logbookModeMessage ? 'On' : 'Off'}</h3></div>} bodyClassName="space-y-4 p-5 text-center">
             <p className="text-xs leading-relaxed text-muted-foreground">{logbookModeMessage ? 'On — Show and mark Block Logbook. Academic and Clinical attendance stays visible for reference.' : 'Off — Logbook is hidden from Home. Academic and Clinical attendance works normally.'}</p>
@@ -1427,34 +1452,22 @@ export default function Settings() {
                         <div className="space-y-1.5">
                           <label className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">Export Scope</label>
                           <select value={exportScope} onChange={(e) => setExportScope(e.target.value as any)} className="w-full bg-muted/50 border border-border/80 rounded-xl px-3 py-2 text-xs font-bold text-foreground outline-none focus:ring-2 focus:ring-primary/20">
-                            <option value="complete">Complete Attendance (All Subjects & Wards)</option>
-                            <option value="subject">Subject-wise Filter</option>
+                            <option value="complete">Complete Attendance (All Categories)</option>
+                            <option value="subject">Category-wise Filter</option>
                             <option value="custom">Custom Date Range</option>
                             <option value="semester">Semester / Academic Period</option>
                           </select>
                         </div>
                         {exportScope === 'subject' && (
                           <div className="space-y-1">
-                            <label className="text-[10px] font-bold text-muted-foreground">Select Subject / Ward</label>
-                            <select value={exportSelectedSubject} onChange={(e) => setExportSelectedSubject(e.target.value)} className="w-full bg-muted/50 border border-border/80 rounded-xl px-3 py-2 text-xs font-semibold text-foreground outline-none">
-                              <option value="">-- Choose Subject --</option>
-                              {subjectMode === 'preloaded' ? (
-                                <>
-                                  {CATEGORIES.flatMap(c => c.subjects).map(s => (<option key={`subject:${s.name}`} value={`subject:${s.name}`}>{s.name}</option>))}
-                                  {INTEGRATED_SUBJECTS.map(s => (<option key={`subject:${s.name}`} value={`subject:${s.name}`}>{s.name}</option>))}
-                                  {userAddedSubjects.filter(s => !(s.subjectType === 'allied' && s.parentName === 'Small Group Teaching')).map(s => (<option key={`subject:${s.name}`} value={`subject:${s.name}`}>{s.name}</option>))}
-                                  {userAddedSubjects.filter(s => s.subjectType === 'allied' && s.parentName === 'Small Group Teaching').map(s => (<option key={`sgt:${s.id}`} value={`sgt:${s.id}`}>{s.name} (SGT)</option>))}
-                                  {WARD_SUBJECTS.map(w => (<option key={`ward:${w.name}`} value={`ward:${w.name}`}>{w.name} (Ward)</option>))}
-                                  {presetWardSchedule.filter(e => !WARD_SUBJECTS.some(w => w.name === e.ward)).map((e, idx) => (<option key={`ward:${e.ward}:${idx}`} value={`ward:${e.ward}`}>{e.ward} (Ward)</option>))}
-                                </>
-                              ) : (
-                                <>
-                                  {customSubjects.filter(s => !(s.subjectType === 'allied' && s.parentName === 'Small Group Teaching')).map(s => (<option key={`subject:${s.name}`} value={`subject:${s.name}`}>{s.name}</option>))}
-                                  {customSubjects.filter(s => s.subjectType === 'allied' && s.parentName === 'Small Group Teaching').map(s => (<option key={`sgt:${s.id}`} value={`sgt:${s.id}`}>{s.name} (SGT)</option>))}
-                                  {customWards.map(w => (<option key={`ward:${w.name}`} value={`ward:${w.name}`}>{w.name} (Ward)</option>))}
-                                </>
-                              )}
+                            <label className="text-[10px] font-bold text-muted-foreground">Select Attendance Category</label>
+                            <select value={exportSelectedCategory} onChange={(e) => setExportSelectedCategory(e.target.value)} className="w-full bg-muted/50 border border-border/80 rounded-xl px-3 py-2 text-xs font-semibold text-foreground outline-none">
+                              <option value="">-- Choose Category --</option>
+                              <option value="academic">Academic (Lectures & Integrated)</option>
+                              <option value="clinical">Clinical (Ward & SGT)</option>
+                              {(blockPosting.config.logbookEnabled || blockPosting.config.placements.length > 0 || Object.keys(blockPosting.attendance).length > 0) && <option value="block">Block Posting</option>}
                             </select>
+                            <p className="text-[9px] leading-relaxed text-muted-foreground">Academic and Clinical include subjects you added in those areas. Saved Block Posting records remain exportable when Logbook is off.</p>
                           </div>
                         )}
                         {exportScope === 'custom' && (
