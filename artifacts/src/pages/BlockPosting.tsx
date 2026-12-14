@@ -102,6 +102,16 @@ export default function BlockPosting() {
     if (nextDate === selectedDate) return;
     setSelectedDate(nextDate);
   };
+  const centerSelectedCard = () => {
+    const container = carouselRef.current;
+    const selectedCard = selectedDateCardRef.current;
+    if (!container || !selectedCard) return;
+    const cardTop = selectedCard.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+    const targetTop = Math.max(0, cardTop - (container.clientHeight - selectedCard.clientHeight) / 2);
+    if (Math.abs(targetTop - container.scrollTop) < 2) return;
+    suppressAutoSelectUntilRef.current = Date.now() + 400;
+    container.scrollTo({ top: targetTop, behavior: 'smooth' });
+  };
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get('date');
     if (requested && /^\d{4}-\d{2}-\d{2}$/.test(requested)) changeSelectedDate(requested, true);
@@ -122,12 +132,7 @@ export default function BlockPosting() {
   useEffect(() => {
     if (!centerDateAfterChangeRef.current) return;
     const frame = requestAnimationFrame(() => {
-      const container = carouselRef.current;
-      const selectedCard = selectedDateCardRef.current;
-      if (!container || !selectedCard) return;
-      const cardTop = selectedCard.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
-      suppressAutoSelectUntilRef.current = Date.now() + 1200;
-      container.scrollTo({ top: cardTop - (container.clientHeight - selectedCard.clientHeight) / 2, behavior: 'smooth' });
+      centerSelectedCard();
       centerDateAfterChangeRef.current = false;
     });
     return () => cancelAnimationFrame(frame);
@@ -138,6 +143,7 @@ export default function BlockPosting() {
     for (let date = lowerDateBound; date <= upperDateBound; date = addCalendarDays(date, 1)) dates.push(date);
     return dates;
   }, [lowerDateBound, upperDateBound]);
+  const selectedDateIndex = dateCards.indexOf(selectedDate);
 
   const handleDateScrollerScroll = () => {
     if (scrollFrameRef.current !== null) return;
@@ -147,13 +153,9 @@ export default function BlockPosting() {
       const container = carouselRef.current;
       if (!container) return;
       const containerRect = container.getBoundingClientRect();
-      const focusY = containerRect.top + container.clientHeight * 0.48;
+      const focusY = containerRect.top + container.clientHeight / 2;
       const cards = Array.from(container.querySelectorAll<HTMLElement>('[data-logbook-date]'));
-      const current = cards.find(card => card.dataset.logbookDate === selectedDate);
-      const currentRect = current?.getBoundingClientRect();
-      if (currentRect && focusY >= currentRect.top && focusY <= currentRect.bottom) return;
       const next = cards.reduce<HTMLElement | null>((nearest, card) => {
-        if (card.dataset.logbookDate === selectedDate) return nearest;
         if (!nearest) return card;
         const distance = Math.abs((card.getBoundingClientRect().top + card.getBoundingClientRect().bottom) / 2 - focusY);
         const nearestRect = nearest.getBoundingClientRect();
@@ -161,7 +163,7 @@ export default function BlockPosting() {
         return distance < nearestDistance ? card : nearest;
       }, null);
       const nextDate = next?.dataset.logbookDate;
-      if (nextDate) changeSelectedDate(nextDate);
+      if (nextDate && nextDate !== selectedDate) changeSelectedDate(nextDate, true);
     });
   };
 
@@ -343,7 +345,13 @@ export default function BlockPosting() {
 
   const backToHome = <button type="button" onClick={() => setLocation('/')} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-[10px] font-extrabold text-foreground transition-colors hover:border-primary/40 hover:text-primary"><ArrowLeft className="h-4 w-4" />Home</button>;
 
-  const renderNeighborDate = (date: string) => <button key={date} type="button" data-logbook-date={date} aria-label={`Show attendance for ${displayDate(date)}`} onClick={() => changeSelectedDate(date)} className="mx-auto flex h-9 w-full shrink-0 items-center justify-center rounded-xl border border-border/70 bg-background/75 text-xs font-bold text-muted-foreground shadow-sm transition-[transform,border-color,color,opacity] duration-200 hover:border-primary/35 hover:text-foreground active:scale-[0.99]">{carouselDateLabel(date)}</button>;
+  const renderNeighborDate = (date: string) => {
+    const dateIndex = dateCards.indexOf(date);
+    const distance = selectedDateIndex < 0 ? 0 : Math.abs(dateIndex - selectedDateIndex);
+    const opacity = Math.max(0.42, 1 - distance * 0.15);
+    const blur = Math.min(1.2, distance * 0.28);
+    return <button key={date} type="button" data-logbook-date={date} aria-label={`Show attendance for ${displayDate(date)}`} onClick={() => changeSelectedDate(date, true)} style={{ opacity, filter: `blur(${blur}px)` }} className="mx-auto flex h-9 w-full shrink-0 items-center justify-center rounded-xl border border-border/70 bg-background/75 text-xs font-bold text-muted-foreground shadow-sm transition-[transform,border-color,color,opacity,filter] duration-300 ease-out hover:border-primary/35 hover:text-foreground active:scale-[0.99]">{carouselDateLabel(date)}</button>;
+  };
 
   if (!hydrated) return <Layout headerTitle="Block Logbook" headerDescription="Loading"><div className="py-10 text-center text-sm text-muted-foreground">Loading logbook…</div></Layout>;
 
@@ -357,7 +365,7 @@ export default function BlockPosting() {
       {overlapWarning.length > 0 && <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200"><strong>Date overlap warning.</strong> {overlapWarning.join('; ')} overlaps the new placement. Both remain independently trackable.</div>}
       <div ref={carouselRef} onScroll={handleDateScrollerScroll} role="region" aria-roledescription="carousel" aria-label="Block attendance date cards" className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-3xl border border-border/80 bg-card p-4 shadow-sm" style={{ touchAction: 'pan-y', scrollbarGutter: 'stable', overscrollBehaviorY: 'contain' }}>
         <div className="mb-2 flex items-center gap-2"><span className="grid h-8 w-8 place-items-center rounded-xl bg-primary/10 text-primary"><CalendarDays className="h-4 w-4" /></span><div className="min-w-0"><span className="block text-[9px] font-black uppercase tracking-widest text-muted-foreground">Block Logbook</span><span className="text-xs font-extrabold text-foreground">{displayDate(selectedDate)}</span></div><span className="ml-auto rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[9px] font-extrabold tracking-wide text-primary">{selectedDate === today ? 'TODAY' : isFuture ? 'UPCOMING' : 'PAST'}</span></div>
-        <div className="space-y-1.5" aria-label="Attendance dates">{dateCards.map(date => date !== selectedDate ? renderNeighborDate(date) : <motion.div key={date} ref={selectedDateCardRef} data-logbook-date={date} initial={{ opacity: 0.9, scale: 0.99 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.18, ease: 'easeOut' }} className="relative z-10 my-2 min-h-[12rem] rounded-2xl border border-primary/20 bg-background/55 p-3 shadow-sm">
+        <div className="space-y-1.5" aria-label="Attendance dates">{dateCards.map(date => date !== selectedDate ? renderNeighborDate(date) : <motion.div key={date} ref={selectedDateCardRef} data-logbook-date={date} initial={{ opacity: 0.9, scale: 0.99 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.18, ease: 'easeOut' }} className="relative z-10 my-2 min-h-[12rem] rounded-2xl border border-primary/45 bg-background/55 p-3 shadow-md shadow-primary/10">
             {isFuture && <p className="mb-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-2.5 py-2 text-[10px] font-semibold text-amber-700 dark:text-amber-300">Future placement preview only. Attendance can be marked on or after the date.</p>}
             {activePlacements.length === 0 ? <section className="flex min-h-[13rem] flex-col items-center justify-center rounded-xl border border-border/70 bg-card/70 p-4 text-center"><ClipboardCheck className="mx-auto h-7 w-7 text-primary" /><h2 className="mt-2 text-sm font-extrabold text-foreground">No Block Posting scheduled</h2><p className="mt-1 text-xs text-muted-foreground">No placement is assigned for {displayDate(selectedDate)}.</p><button type="button" onClick={() => setSettingsOpen(true)} className="mt-3 rounded-xl bg-primary px-4 py-2.5 text-xs font-extrabold text-primary-foreground">Open Logbook Settings</button></section> : activePlacements.map(({ placement, postingScheduled, rosterRules }) => {
               const department = BLOCK_POSTING_DEPARTMENTS.find(item => item.id === placement.departmentId)!;
