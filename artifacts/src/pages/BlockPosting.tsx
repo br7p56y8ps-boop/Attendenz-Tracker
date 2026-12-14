@@ -89,6 +89,7 @@ export default function BlockPosting() {
   const carouselRef = useRef<HTMLDivElement>(null);
   const selectedDateCardRef = useRef<HTMLDivElement>(null);
   const scrollFrameRef = useRef<number | null>(null);
+  const settleScrollTimerRef = useRef<number | null>(null);
   const suppressAutoSelectUntilRef = useRef(0);
   const centerDateAfterChangeRef = useRef(false);
   const centeredInitialDateRef = useRef(false);
@@ -109,9 +110,12 @@ export default function BlockPosting() {
     const cardTop = selectedCard.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
     const targetTop = Math.max(0, cardTop - (container.clientHeight - selectedCard.clientHeight) / 2);
     if (Math.abs(targetTop - container.scrollTop) < 2) return;
-    suppressAutoSelectUntilRef.current = Date.now() + 400;
+    suppressAutoSelectUntilRef.current = Date.now() + 1200;
     container.scrollTo({ top: targetTop, behavior: 'smooth' });
   };
+  useEffect(() => () => {
+    if (settleScrollTimerRef.current !== null) window.clearTimeout(settleScrollTimerRef.current);
+  }, []);
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get('date');
     if (requested && /^\d{4}-\d{2}-\d{2}$/.test(requested)) changeSelectedDate(requested, true);
@@ -146,6 +150,11 @@ export default function BlockPosting() {
   const selectedDateIndex = dateCards.indexOf(selectedDate);
 
   const handleDateScrollerScroll = () => {
+    if (settleScrollTimerRef.current !== null) window.clearTimeout(settleScrollTimerRef.current);
+    settleScrollTimerRef.current = window.setTimeout(() => {
+      settleScrollTimerRef.current = null;
+      centerSelectedCard();
+    }, 220);
     if (scrollFrameRef.current !== null) return;
     scrollFrameRef.current = requestAnimationFrame(() => {
       scrollFrameRef.current = null;
@@ -153,9 +162,13 @@ export default function BlockPosting() {
       const container = carouselRef.current;
       if (!container) return;
       const containerRect = container.getBoundingClientRect();
-      const focusY = containerRect.top + container.clientHeight / 2;
+      const focusY = containerRect.top + container.clientHeight * 0.48;
       const cards = Array.from(container.querySelectorAll<HTMLElement>('[data-logbook-date]'));
+      const current = cards.find(card => card.dataset.logbookDate === selectedDate);
+      const currentRect = current?.getBoundingClientRect();
+      if (currentRect && focusY >= currentRect.top && focusY <= currentRect.bottom) return;
       const next = cards.reduce<HTMLElement | null>((nearest, card) => {
+        if (card.dataset.logbookDate === selectedDate) return nearest;
         if (!nearest) return card;
         const distance = Math.abs((card.getBoundingClientRect().top + card.getBoundingClientRect().bottom) / 2 - focusY);
         const nearestRect = nearest.getBoundingClientRect();
@@ -163,7 +176,7 @@ export default function BlockPosting() {
         return distance < nearestDistance ? card : nearest;
       }, null);
       const nextDate = next?.dataset.logbookDate;
-      if (nextDate && nextDate !== selectedDate) changeSelectedDate(nextDate, true);
+      if (nextDate) changeSelectedDate(nextDate);
     });
   };
 
