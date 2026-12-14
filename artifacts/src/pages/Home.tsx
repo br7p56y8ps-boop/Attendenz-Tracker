@@ -638,7 +638,8 @@ export default function Home() {
   ) : [];
   const blockMaximumPossible = blockConfig.logbookEnabled ? blockProgressMetrics.filter(item => item.conducted > 0 && item.remaining > 0) : [];
   const blockPlacementReminder = blockConfig.logbookEnabled ? getNextBlockPlacementReminder(blockConfig, todayStr) : null;
-  const hasBlockPlacementReminder = blockPlacementReminder?.reminderDate === todayStr;
+  const hasBlockPlacementReminder = blockPlacementReminder !== null
+    && (blockPlacementReminder.reminderDate === todayStr || blockPlacementReminder.endDate === todayStr);
   const showHomeReminder = showUpdatePill || hasBlockPlacementReminder;
   const resolveSubjectAlert = (storageKey: string) => {
     const registryRef = subjectRegistry.find(ref => getCanonicalAttendanceKey(ref).toLowerCase() === storageKey.trim().toLowerCase());
@@ -1089,7 +1090,7 @@ export default function Home() {
 
         {/* ── Shared app-bar reminders ── */}
         <ModalSheet open={reminderInfoOpen} onClose={() => setReminderInfoOpen(false)} ariaLabel="Reminders" maxWidth="max-w-sm" header={<div className="text-center"><h3 className="text-sm font-extrabold text-foreground">Reminder</h3></div>} bodyClassName="p-5 space-y-3">
-          {hasBlockPlacementReminder && blockPlacementReminder && <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3"><p className="text-xs font-bold leading-relaxed text-amber-800 dark:text-amber-200">{blockPlacementReminder.departmentName} ends tomorrow. Add the next placement in Logbook Settings.</p></div>}
+          {hasBlockPlacementReminder && blockPlacementReminder && <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3"><p className="text-xs font-bold leading-relaxed text-amber-800 dark:text-amber-200">{blockPlacementReminder.departmentName} ends {blockPlacementReminder.endDate === todayStr ? 'today' : 'tomorrow'}. Add the next placement in Logbook Settings.</p></div>}
           {showUpdatePill && <>
             <div className="rounded-xl border border-border/50 bg-muted/30 p-3"><p className="text-xs font-extrabold text-foreground">New version available (v{serverVersion})</p><p className="mt-1 text-[10px] text-muted-foreground">{serverSummary || 'Bug fixes and refinements are ready to install.'}</p><p className="mt-2 text-[10px] text-muted-foreground">Go to Settings → App Info to install the update.</p></div>
             {!online && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5"><p className="text-[10px] font-bold text-amber-600 dark:text-amber-300">You're offline — connect to the internet once to install the update.</p></div>}
