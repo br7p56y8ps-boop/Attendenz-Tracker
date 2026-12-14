@@ -8,7 +8,7 @@ import { useLocation } from 'wouter';
 import { cn, rangeStartMinutes, getPresetAcademicSessionId, getPresetWardSessionId, getCustomSubjectSessionId } from '@/lib/utils';
 import { APP_VERSION, BUILD_REVISION, LATEST_VERSION } from '@/lib/appVersion';
 import { CATEGORIES, INTEGRATED_SUBJECTS, PRESET_PARENTS, WARD_SUBJECTS } from '@/lib/constants';
-import { ArrowUpCircle, X, MoonStar, ClipboardCheck, Pencil, Plus, Minus, CalendarDays, Percent, Tag } from 'lucide-react';
+import { Bell, MoonStar, ClipboardCheck, Pencil, Plus, Minus, CalendarDays, Percent, Tag } from 'lucide-react';
 import { ModalSheet } from '@/components/ui/modal-sheet';
 import { useAuth } from '@/contexts/AuthContext';
 import { idbGet } from '@/lib/idb';
@@ -161,8 +161,8 @@ export default function Home() {
   }, []);
   const isUpdateAvailable = compareVersions(serverVersion, installedVersion) > 0
     || (serverVersion === installedVersion && serverBuildRevision !== BUILD_REVISION);
-  const [updateNoticeDismissed, setUpdateNoticeDismissed] = useState<boolean>(() => sessionStorage.getItem('att_update_notice_dismissed') === 'true');
-  const [updateInfoOpen, setUpdateInfoOpen] = useState(false);
+  const [updateNoticeDismissed] = useState<boolean>(() => sessionStorage.getItem('att_update_notice_dismissed') === 'true');
+  const [reminderInfoOpen, setReminderInfoOpen] = useState(false);
   const showUpdatePill = isUpdateAvailable && !updateNoticeDismissed;
   const [online, setOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
   useEffect(() => {
@@ -638,6 +638,8 @@ export default function Home() {
   ) : [];
   const blockMaximumPossible = blockConfig.logbookEnabled ? blockProgressMetrics.filter(item => item.conducted > 0 && item.remaining > 0) : [];
   const blockPlacementReminder = blockConfig.logbookEnabled ? getNextBlockPlacementReminder(blockConfig, todayStr) : null;
+  const hasBlockPlacementReminder = blockPlacementReminder?.reminderDate === todayStr;
+  const showHomeReminder = showUpdatePill || hasBlockPlacementReminder;
   const resolveSubjectAlert = (storageKey: string) => {
     const registryRef = subjectRegistry.find(ref => getCanonicalAttendanceKey(ref).toLowerCase() === storageKey.trim().toLowerCase());
     if (!registryRef) {
@@ -885,7 +887,7 @@ export default function Home() {
       </div>
       {blockConfig.logbookEnabled && <button type="button" onClick={() => setLocation('/block-posting')} className="glass-card flex w-full items-center gap-3 rounded-2xl border border-primary/35 bg-card p-4 text-left transition-transform active:scale-[0.99]">
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-primary/25 bg-primary/10 text-primary"><ClipboardCheck className="h-6 w-6" /></span>
-        <span className="min-w-0 flex-1"><strong className="block text-sm font-extrabold text-foreground">Block Posting Logbook</strong><span className="mt-1 block text-[10px] leading-relaxed text-muted-foreground">Separate department rotations and attendance, with optional roster-duty tracking.</span>{blockPlacementReminder?.reminderDate === todayStr && <span className="mt-2 block rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-2 text-[10px] font-bold leading-relaxed text-amber-800 dark:text-amber-200">Reminder: {blockPlacementReminder.departmentName} ends tomorrow. Add the next placement in Logbook Settings.</span>}</span>
+        <span className="min-w-0 flex-1"><strong className="block text-sm font-extrabold text-foreground">Block Posting Logbook</strong><span className="mt-1 block text-[10px] leading-relaxed text-muted-foreground">Separate department rotations and attendance, with optional roster-duty tracking.</span></span>
         <span className="shrink-0 rounded-xl bg-primary px-3 py-2 text-[10px] font-extrabold text-primary-foreground">Open</span>
       </button>}
       <section className="glass-card rounded-2xl border border-border p-4">
@@ -973,35 +975,13 @@ export default function Home() {
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground truncate">{username}</h1>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          <div className="flex flex-col items-end justify-center leading-tight">
+          {showHomeReminder ? <button type="button" onClick={() => setReminderInfoOpen(true)} aria-label="Open reminders" className="inline-flex h-7 items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 text-[9px] font-extrabold uppercase tracking-wide text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-300"><Bell className="h-3 w-3" /><span>Reminder</span></button> : <div className="flex flex-col items-end justify-center leading-tight">
             <span className="text-[11px] sm:text-xs font-bold text-foreground">{new Date().toLocaleDateString('en-US', { weekday: 'long' })}</span>
             <span className="text-[11px] sm:text-xs font-medium text-muted-foreground">{ordinalDay(new Date().getDate())} {new Date().toLocaleDateString('en-US', { month: 'long' })}</span>
-          </div>
-          {showUpdatePill && <div className="flex items-center gap-1.5">
-            <button type="button" onClick={() => setUpdateInfoOpen(true)} className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-500 text-[10px] font-extrabold uppercase tracking-wide hover:bg-amber-500/25 transition-all cursor-pointer"><ArrowUpCircle className="w-3.5 h-3.5" /><span>Update Available · v{serverVersion}</span></button>
-            <button type="button" onClick={() => { setUpdateNoticeDismissed(true); sessionStorage.setItem('att_update_notice_dismissed', 'true'); }} className="w-5 h-5 rounded-full bg-muted/60 hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer"><X className="w-3 h-3" /></button>
           </div>}
         </div>
       </div> : undefined}
-      headerRight={showMarkAttendance && showUpdatePill ? (
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setUpdateInfoOpen(true)}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-500 text-[10px] font-extrabold uppercase tracking-wide hover:bg-amber-500/25 transition-all cursor-pointer"
-          >
-            <ArrowUpCircle className="w-3.5 h-3.5" />
-            <span>Update Available · v{serverVersion}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => { setUpdateNoticeDismissed(true); sessionStorage.setItem('att_update_notice_dismissed', 'true'); }}
-            className="w-5 h-5 rounded-full bg-muted/60 hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-          >
-            <X className="w-3 h-3" />
-          </button>
-        </div>
-      ) : undefined}
+      headerRight={showMarkAttendance && showHomeReminder ? <button type="button" onClick={() => setReminderInfoOpen(true)} aria-label="Open reminders" className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 text-[9px] font-extrabold uppercase tracking-wide text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-300"><Bell className="h-3 w-3" /><span>Reminder</span></button> : undefined}
     >
       {showMarkAttendance ? <motion.div key="attendance-view" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18, ease: 'easeOut' }} className="min-h-0 flex flex-1 flex-col">
         <div className="home-date-wheel-float" aria-label="Choose date">
@@ -1107,23 +1087,14 @@ export default function Home() {
         </AnimatePresence>
       </motion.div> : dashboard}
 
-        {/* ── Update notice modal ── */}
-        <ModalSheet open={updateInfoOpen} onClose={() => setUpdateInfoOpen(false)} ariaLabel="Update information" maxWidth="max-w-sm" header={<div className="text-center"><h3 className="text-sm font-extrabold text-foreground">New Version Available <span className="text-emerald-400">(v{serverVersion})</span></h3><p className="mt-1 text-[10px] text-muted-foreground">{serverSummary || 'Bug fixes and refinements are ready to install.'}</p></div>} bodyClassName="p-5 space-y-3">
-                {!online && (
-                  <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-2.5">
-                    <p className="text-[10px] font-bold text-amber-500">You're offline — connect to the internet once to install the update.</p>
-                  </div>
-                )}
-                <div className="bg-muted/30 border border-border/50 rounded-xl p-3 space-y-1">
-                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground mb-1">How to Update</p>
-                  <p className="text-[10px] text-muted-foreground">1. Go to the <strong className="text-foreground">Settings Tab</strong></p>
-                  <p className="text-[10px] text-muted-foreground">2. Scroll to <strong className="text-foreground">App Info</strong></p>
-                  <p className="text-[10px] text-muted-foreground">3. Click <strong className="text-foreground">Update App</strong></p>
-                </div>
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => setUpdateInfoOpen(false)} className="action-button action-button--neutral flex-1">Remind Later</button>
-                  <button type="button" onClick={() => { setUpdateInfoOpen(false); setLocation('/account'); }} className="action-button action-button--update flex-1">Go to Account</button>
-                </div>
+        {/* ── Shared app-bar reminders ── */}
+        <ModalSheet open={reminderInfoOpen} onClose={() => setReminderInfoOpen(false)} ariaLabel="Reminders" maxWidth="max-w-sm" header={<div className="text-center"><h3 className="text-sm font-extrabold text-foreground">Reminder</h3></div>} bodyClassName="p-5 space-y-3">
+          {hasBlockPlacementReminder && blockPlacementReminder && <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3"><p className="text-xs font-bold leading-relaxed text-amber-800 dark:text-amber-200">{blockPlacementReminder.departmentName} ends tomorrow. Add the next placement in Logbook Settings.</p></div>}
+          {showUpdatePill && <>
+            <div className="rounded-xl border border-border/50 bg-muted/30 p-3"><p className="text-xs font-extrabold text-foreground">New version available (v{serverVersion})</p><p className="mt-1 text-[10px] text-muted-foreground">{serverSummary || 'Bug fixes and refinements are ready to install.'}</p><p className="mt-2 text-[10px] text-muted-foreground">Go to Settings → App Info to install the update.</p></div>
+            {!online && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5"><p className="text-[10px] font-bold text-amber-600 dark:text-amber-300">You're offline — connect to the internet once to install the update.</p></div>}
+            <div className="flex gap-2"><button type="button" onClick={() => setReminderInfoOpen(false)} className="action-button action-button--neutral flex-1">Remind Later</button><button type="button" onClick={() => { setReminderInfoOpen(false); setLocation('/account'); }} className="action-button action-button--update flex-1">Go to Account</button></div>
+          </>}
         </ModalSheet>
     </Layout>
   );
