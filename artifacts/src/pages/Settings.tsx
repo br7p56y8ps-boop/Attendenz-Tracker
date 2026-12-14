@@ -75,32 +75,32 @@ const PRESET_RESTORE_OPTIONS: Array<{ id: PresetRestoreAction; title: string; de
 const PRESET_RESTORE_CONFIRMATIONS: Record<PresetRestoreAction, { title: string; message: string; button: string }> = {
   'academic-routine': {
     title: 'Restore Academic Routine?',
-    message: 'This restores scheduled class days for app-provided Academic subjects to Attendenz app defaults. Your attendance and any subjects you added will stay unchanged.',
+    message: 'This restores scheduled class days for app-provided Academic subjects to Attendenz app defaults. Your attendance and any subjects you added will stay unchanged. A safety snapshot will be saved first and can be restored from Snapshots & Storage.',
     button: 'Restore Class Days',
   },
   'clinical-routine': {
     title: 'Restore Clinical Placement Durations?',
-    message: 'This restores dates for app-provided Clinical placements to Attendenz app defaults. Your attendance, placement times, and any placements you added will stay unchanged.',
+    message: 'This restores dates for app-provided Clinical placements to Attendenz app defaults. Your attendance, placement times, and any placements you added will stay unchanged. A safety snapshot will be saved first and can be restored from Snapshots & Storage.',
     button: 'Restore Placement Dates',
   },
   'academic-data': {
     title: 'Restore Academic Data?',
-    message: 'This restores class days, planned totals, and names for app-provided Academic subjects to Attendenz app defaults. Your attendance and any subjects you added will stay unchanged.',
+    message: 'This restores class days, planned totals, and names for app-provided Academic subjects to Attendenz app defaults. Your attendance and any subjects you added will stay unchanged. A safety snapshot will be saved first and can be restored from Snapshots & Storage.',
     button: 'Restore Academic Data',
   },
   'clinical-data': {
     title: 'Restore Clinical Data?',
-    message: 'This restores dates, planned totals, times, and names for app-provided Clinical placements to Attendenz app defaults. Your attendance and any subjects or placements you added will stay unchanged.',
+    message: 'This restores dates, planned totals, times, and names for app-provided Clinical placements to Attendenz app defaults. Your attendance and any subjects or placements you added will stay unchanged. A safety snapshot will be saved first and can be restored from Snapshots & Storage.',
     button: 'Restore Clinical Data',
   },
   'academic-data-attendance': {
     title: 'Restore Academic Data & Clear Attendance?',
-    message: 'This restores class days, planned totals, and names for app-provided Academic subjects to Attendenz app defaults, then clears the attendance you marked for them. Any subjects you added and their attendance will stay unchanged.',
+    message: 'This restores class days, planned totals, and names for app-provided Academic subjects to Attendenz app defaults, then clears the attendance you marked for them. Any subjects you added and their attendance will stay unchanged. A safety snapshot will be saved first and can be restored from Snapshots & Storage.',
     button: 'Restore & Clear Attendance',
   },
   'clinical-data-attendance': {
     title: 'Restore Clinical Data & Clear Attendance?',
-    message: 'This restores dates, planned totals, times, and names for app-provided Clinical placements to Attendenz app defaults, then clears the attendance you marked for them. Any subjects or placements you added and their attendance will stay unchanged.',
+    message: 'This restores dates, planned totals, times, and names for app-provided Clinical placements to Attendenz app defaults, then clears the attendance you marked for them. Any subjects or placements you added and their attendance will stay unchanged. A safety snapshot will be saved first and can be restored from Snapshots & Storage.',
     button: 'Restore & Clear Attendance',
   },
 };
@@ -674,6 +674,13 @@ export default function Settings() {
     const action = pendingRoutineReset;
     let presetDataRestored = false;
     try {
+      const snapshotLabel = action.startsWith('academic') ? 'Before Academic Restore' : 'Before Clinical Restore';
+      if (!await createSnapshot(snapshotLabel)) {
+        setPendingRoutineReset(null);
+        import('sonner').then(({ toast }) => toast.error('Could not save a safety snapshot. Nothing was restored or cleared.'));
+        return;
+      }
+      setSnapshots(getSnapshots());
       if (action === 'academic-routine') await resetPresetAcademicRoutine();
       else if (action === 'clinical-routine') await resetPresetWardPlacementDurations();
       else if (action.startsWith('academic')) {
@@ -821,9 +828,6 @@ export default function Settings() {
       } else if (total > 0) neededText = 'Target Achieved';
       return { name: item.name, category: item.category, attended, total, plannedTotal, pct, neededForTarget: neededText, isFinished: Boolean(item.finished), attendanceKey: item.attendanceKey };
     });
-    const overallAttended = reportItems.reduce((acc, c) => acc + c.attended, 0);
-    const overallTotal = reportItems.reduce((acc, c) => acc + c.total, 0);
-    const overallPct = overallTotal > 0 ? (overallAttended / overallTotal) * 100 : 0;
     const semesterDates = exportScope === 'semester' ? semesterRange(exportSemester) : null;
     const blockDateRange: { start: string; end: string } | null = exportScope === 'custom'
       ? { start: exportStartDate, end: exportEndDate }
@@ -857,6 +861,9 @@ export default function Settings() {
           neededForTarget: total > 0 && pct >= target ? 'Target Achieved' : `${needed} needed`,
         };
       });
+    const overallAttended = [...reportItems, ...blockReportItems].reduce((sum, item) => sum + item.attended, 0);
+    const overallTotal = [...reportItems, ...blockReportItems].reduce((sum, item) => sum + item.total, 0);
+    const overallPct = overallTotal > 0 ? (overallAttended / overallTotal) * 100 : 0;
     if (filteredItems.length === 0 && blockReportItems.length === 0) {
       setExportMsg(exportScope === 'custom' ? 'No attendance records inside the selected date range — nothing to export yet.' : 'No attendance records inside the selected period — nothing to export yet.');
       return;
@@ -1100,7 +1107,7 @@ export default function Settings() {
         <div className="contents">
           <StickySectionLabel label="Storage & Data" stackIndex={1} zClass="z-30" />
           <div className="bg-card/80 backdrop-blur-xl border border-border/70 rounded-2xl shadow-sm overflow-hidden divide-y divide-border/40">
-            <SettingRow icon={<Database className="w-4 h-4" />} title="Backup / Transfer" description="Backup, restore, or transfer your complete app data." tone="blue" onClick={() => setBackupTransferOpen(true)} />
+            <SettingRow icon={<Database className="w-4 h-4" />} title="BackUp or Restore" description="Back up, restore, or transfer your complete app data." tone="blue" onClick={() => setBackupTransferOpen(true)} />
             <SettingRow icon={<SnapshotIcon className="w-4 h-4" />} title="Snapshots & Storage" description="Manage local state backups & cache" tone="primary" onClick={() => setActiveSettingModal('snapshot')} />
             <SettingRow icon={<Database className="w-4 h-4" />} title="Data Protection & Storage" description={runtimeStorageInfo.techTitle} tone="emerald" onClick={() => setActiveSettingModal('dataProtection')} />
             <SettingRow icon={<RefreshCw className="w-4 h-4" />} title="Restore Academic & Clinical" description="Restore Attendenz app defaults; optionally clear attendance." tone="amber" onClick={() => setShowRoutineResetMenu(true)} />
@@ -1156,13 +1163,13 @@ export default function Settings() {
             <button type="button" onClick={() => setLogbookModeMessage(null)} className="action-button action-button--neutral w-full">Got it</button>
           </ModalSheet>
 
-          <ModalSheet open={backupTransferOpen} onClose={() => setBackupTransferOpen(false)} ariaLabel="Backup and transfer" maxWidth="max-w-lg" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">Backup / Transfer</h3><p className="mt-1 text-[10px] text-muted-foreground">Complete app backup keeps both Preset and Custom workspaces.</p></div>} bodyClassName="p-6 space-y-4 text-left">
+          <ModalSheet open={backupTransferOpen} onClose={() => setBackupTransferOpen(false)} ariaLabel="BackUp or Restore" maxWidth="max-w-lg" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">BackUp or Restore</h3><p className="mt-1 text-[10px] text-muted-foreground">Complete app backup keeps both Preset and Custom workspaces.</p></div>} bodyClassName="p-6 space-y-4 text-left">
 
                   {busy && <p className="text-xs font-semibold text-center text-primary bg-primary/10 py-2 rounded-xl">{busy}</p>}
 
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-2 flex items-center gap-1.5">
-                      <Send className="w-3.5 h-3.5" /> Backup / Transfer
+                      <Send className="w-3.5 h-3.5" /> BackUp or Restore
                     </p>
                     <div className="space-y-2">
                       <button

@@ -439,6 +439,9 @@
       { "title": "Use the app offline", "summary": "Keep your selected font and core app experience available when offline." }
     ],
     "fixes": [
+      { "title": "More accurate export summaries", "summary": "Overall percentages now reflect the Academic, Clinical, and Block Posting records included in your export, or just the selected category. Block Posting PDF labels are clearer." },
+      { "title": "A safety snapshot before restoring defaults", "summary": "Your current app data is saved in a named snapshot before Academic or Clinical defaults are restored, so you can restore the saved version later." },
+      { "title": "More compact attendance screens", "summary": "The Academic Dashboard shortcut takes up less space, Roster Duty settings stay tucked away until opened, and completed Block Progress cards are more compact." },
       { "title": "A clearer attendance view", "summary": "Unscheduled Clinical rotations no longer appear." },
       { "title": "A tidier Logbook", "summary": "Roster-duty details stay tucked away in placement settings until you add or edit them." },
       { "title": "A simpler Dashboard shortcut", "summary": "The Dashboard button now has a pill-shaped design." },

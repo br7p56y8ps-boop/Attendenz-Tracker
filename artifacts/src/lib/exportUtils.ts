@@ -297,8 +297,8 @@ export async function generatePDFReport(options: ExportReportOptions) {
   const blockAttended = blockItems.reduce((sum, item) => sum + item.attended, 0);
   const blockTotal = blockItems.reduce((sum, item) => sum + item.total, 0);
   const blockPct = blockTotal > 0 ? (blockAttended / blockTotal) * 100 : 0;
-  const overallAttended = academicAttended + clinicalAttended;
-  const overallTotal = academicTotal + clinicalTotal;
+  const overallAttended = academicAttended + clinicalAttended + blockAttended;
+  const overallTotal = academicTotal + clinicalTotal + blockTotal;
   const overallPct = overallTotal > 0 ? (overallAttended / overallTotal) * 100 : 0;
 
   let logoBase64 = '';
@@ -451,7 +451,7 @@ export async function generatePDFReport(options: ExportReportOptions) {
   doc.setDrawColor(...border);
   doc.setLineWidth(0.2);
   doc.line(infoTextX, infoY + 20.5, metaRight, infoY + 20.5);
-  const recordType = [academicItems.length > 0 ? 'Academic' : '', clinicalItems.length > 0 ? 'Clinical' : '', blockItems.length > 0 ? 'Block Posting (separate)' : ''].filter(Boolean).join(' + ');
+  const recordType = [academicItems.length > 0 ? 'Academic' : '', clinicalItems.length > 0 ? 'Clinical' : '', blockItems.length > 0 ? 'Block Posting' : ''].filter(Boolean).join(' + ');
   const fields: Array<[string, string]> = [
     ['Programme', routineMode],
     ['Report Scope', filterTitle],
@@ -572,7 +572,7 @@ export async function generatePDFReport(options: ExportReportOptions) {
 
   drawSection('Academic Subjects', academicItems, 'academic');
   drawSection('Clinical Rotations and Small Group Teaching', clinicalDisplayItems, 'clinical');
-  drawSection('Block Posting Departments (separate attendance)', blockItems, 'block');
+  drawSection('Block Posting Departments', blockItems, 'block');
 
   if (y > pageHeight - 93) y = addPageWithHeader();
   const overallReportItem: AttendanceReportItem = {
@@ -606,7 +606,7 @@ export async function generatePDFReport(options: ExportReportOptions) {
     ['Academic', `${academicAttended}/${academicTotal || 0}`, `${academicPct.toFixed(1)}%`],
   ];
   if (clinicalItems.length > 0) summaryRows.push(['Clinical and SGT', `${clinicalAttended}/${clinicalTotal || 0}`, `${clinicalPct.toFixed(1)}%`]);
-  if (blockItems.length > 0) summaryRows.push(['Block Posting (separate)', `${blockAttended}/${blockTotal || 0}`, `${blockPct.toFixed(1)}%`]);
+  if (blockItems.length > 0) summaryRows.push(['Block Posting', `${blockAttended}/${blockTotal || 0}`, `${blockPct.toFixed(1)}%`]);
   summaryRows.push(['Overall status', overallStatus.label, overallStatus.guidance || '']);
   let summaryY = y + 28;
   summaryRows.forEach(([label, value, note]) => {

@@ -1007,7 +1007,7 @@ export default function Home() {
         <div className="home-date-wheel-float" aria-label="Choose date">
           {dateWheel}
         </div>
-        <button type="button" onClick={() => setShowMarkAttendance(false)} className="mb-2 inline-flex min-h-9 self-start items-center rounded-full border border-primary/25 bg-primary/10 px-4 text-xs font-bold text-primary transition-colors hover:bg-primary/15">← Dashboard</button>
+        <button type="button" onClick={() => setShowMarkAttendance(false)} className="mb-1 inline-flex h-8 min-h-8 self-start items-center rounded-full border border-primary/25 bg-primary/10 px-3 text-[11px] font-bold text-primary transition-colors hover:bg-primary/15">← Dashboard</button>
         <div className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-0 scroll-fade-viewport scroll-reachability">
         {/* ── Content ── */}
         {!hasAnything ? (
