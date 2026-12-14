@@ -1103,20 +1103,9 @@ export default function Settings() {
           <button type="button" onClick={() => setActiveSettingModal('export')}><span className="settings-shortcut-icon"><Upload className="h-4 w-4" /></span><span><small>DATA</small><strong>Export Data</strong></span></button>
         </div>
 
-        {/* 2. Storage & Data */}
+        {/* 2. App Settings */}
         <div className="contents">
-          <StickySectionLabel label="Storage & Data" stackIndex={1} zClass="z-30" />
-          <div className="bg-card/80 backdrop-blur-xl border border-border/70 rounded-2xl shadow-sm overflow-hidden divide-y divide-border/40">
-            <SettingRow icon={<Database className="w-4 h-4" />} title="BackUp or Restore" description="Back up, restore, or transfer your complete app data." tone="blue" onClick={() => setBackupTransferOpen(true)} />
-            <SettingRow icon={<SnapshotIcon className="w-4 h-4" />} title="Snapshots & Storage" description="Manage local state backups & cache" tone="primary" onClick={() => setActiveSettingModal('snapshot')} />
-            <SettingRow icon={<Database className="w-4 h-4" />} title="Data Protection & Storage" description={runtimeStorageInfo.techTitle} tone="emerald" onClick={() => setActiveSettingModal('dataProtection')} />
-            <SettingRow icon={<RefreshCw className="w-4 h-4" />} title="Restore Academic & Clinical" description="Restore Attendenz app defaults; optionally clear attendance." tone="amber" onClick={() => setShowRoutineResetMenu(true)} />
-          </div>
-        </div>
-
-        {/* 3. App Settings */}
-        <div className="contents">
-          <StickySectionLabel label="App Settings" stackIndex={2} zClass="z-30" />
+          <StickySectionLabel label="App Settings" stackIndex={1} zClass="z-30" />
           <div className="bg-card/80 backdrop-blur-xl border border-border/70 rounded-2xl shadow-sm overflow-hidden">
             <div className="divide-y divide-border/40">
               <div className="flex items-center gap-3 p-3.5 sm:p-4">
@@ -1129,6 +1118,16 @@ export default function Settings() {
               <SettingRow icon={<Palette className="w-4 h-4" />} title="Theme & Appearance" description="Choose light/dark mode and an accent color" tone="primary" onClick={() => setActiveSettingModal('theme')} />
               <SettingRow icon={<PanelBottom className="w-4 h-4" />} title="Nav Bar Style" description="Choose a fixed or floating navigation bar" tone="primary" onClick={() => setActiveSettingModal('navBarStyle')} />
             </div>
+          </div>
+        </div>
+        {/* 3. Storage & Data */}
+        <div className="contents">
+          <StickySectionLabel label="Storage & Data" stackIndex={2} zClass="z-30" />
+          <div className="bg-card/80 backdrop-blur-xl border border-border/70 rounded-2xl shadow-sm overflow-hidden divide-y divide-border/40">
+            <SettingRow icon={<Database className="w-4 h-4" />} title="BackUp or Restore" description="Back up, restore, or transfer your complete app data." tone="blue" onClick={() => setBackupTransferOpen(true)} />
+            <SettingRow icon={<SnapshotIcon className="w-4 h-4" />} title="Snapshots & Storage" description="Manage local state backups & cache" tone="primary" onClick={() => setActiveSettingModal('snapshot')} />
+            <SettingRow icon={<Database className="w-4 h-4" />} title="Data Protection & Storage" description={runtimeStorageInfo.techTitle} tone="emerald" onClick={() => setActiveSettingModal('dataProtection')} />
+            <SettingRow icon={<RefreshCw className="w-4 h-4" />} title="Restore Academic & Clinical" description="Restore Attendenz app defaults; optionally clear attendance." tone="amber" onClick={() => setShowRoutineResetMenu(true)} />
           </div>
         </div>
         {/* 4. App Info */}
@@ -1163,13 +1162,13 @@ export default function Settings() {
             <button type="button" onClick={() => setLogbookModeMessage(null)} className="action-button action-button--neutral w-full">Got it</button>
           </ModalSheet>
 
-          <ModalSheet open={backupTransferOpen} onClose={() => setBackupTransferOpen(false)} ariaLabel="BackUp or Restore" maxWidth="max-w-lg" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">BackUp or Restore</h3><p className="mt-1 text-[10px] text-muted-foreground">Complete app backup keeps both Preset and Custom workspaces.</p></div>} bodyClassName="p-6 space-y-4 text-left">
+          <ModalSheet open={backupTransferOpen} onClose={() => setBackupTransferOpen(false)} ariaLabel="Export/Transfer" maxWidth="max-w-lg" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">Export/Transfer</h3><p className="mt-1 text-[10px] text-muted-foreground">Complete app backup keeps both Preset and Custom workspaces.</p></div>} bodyClassName="p-6 space-y-4 text-left">
 
                   {busy && <p className="text-xs font-semibold text-center text-primary bg-primary/10 py-2 rounded-xl">{busy}</p>}
 
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-2 flex items-center gap-1.5">
-                      <Send className="w-3.5 h-3.5" /> BackUp or Restore
+                      <Send className="w-3.5 h-3.5" /> Export/Transfer
                     </p>
                     <div className="space-y-2">
                       <button
@@ -1490,11 +1489,10 @@ export default function Settings() {
                                     <p className="text-[10px] text-muted-foreground">{s.timestamp}</p>
                                   </div>
                                   <div className="flex items-center gap-1.5 shrink-0">
-                                    <button onClick={() => setSnapshotToRestore(s)} className="action-button action-button--transfer action-button--compact">
+                                    <button type="button" onClick={() => setSnapshotToRestore(s)} className="action-button action-button--transfer action-button--icon action-button--compact" title="Restore Snapshot" aria-label={`Restore snapshot: ${s.label}`}>
                                       <RefreshCw className="w-3 h-3" />
-                                      Restore
                                     </button>
-                                    <button onClick={() => setSnapshotToDelete(s)} className="action-button action-button--danger action-button--compact" title="Delete Snapshot">
+                                    <button type="button" onClick={() => setSnapshotToDelete(s)} className="action-button action-button--danger action-button--icon action-button--compact" title="Delete Snapshot" aria-label={`Delete snapshot: ${s.label}`}>
                                       <Trash2 className="w-3.5 h-3.5" />
                                     </button>
                                   </div>

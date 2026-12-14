@@ -425,30 +425,18 @@
   },
   "1.7.9": {
     "upgrades": [
-      { "title": "Restore Academic & Clinical data", "summary": "Restore schedules, names, and planned totals to Attendenz app defaults. Keep attendance or clear marked attendance for app-provided subjects; subjects you added stay unchanged. Get a local notification when the restore completes." },
-      { "title": "Track Block Posting attendance", "summary": "Keep placement attendance in a dedicated Logbook, separate from Academic and Clinical attendance." },
-      { "title": "See placement progress", "summary": "Check each department’s attendance progress and get future-attendance guidance for active placements." },
-      { "title": "Include roster-duty attendance", "summary": "Track roster-duty sessions with their department, and review their history alongside that placement." },
-      { "title": "Choose what to export", "summary": "Export Academic, Clinical, or Block Posting attendance separately, or include all your attendance records." },
-      { "title": "Reset preset routines", "summary": "Restore Academic schedules or Clinical placement durations to Attendenz app defaults without losing attendance history." },
-      { "title": "Make progress easier to follow", "summary": "See active placements first, with completed placements following; future-attendance guidance focuses on active placements." },
-      { "title": "Personalise the app", "summary": "Choose your font, theme colors, and navigation-bar style." },
-      { "title": "See your day at a glance", "summary": "Check attendance, tomorrow’s class, alerts, progress, and recent activity from Home." },
-      { "title": "Get clearer progress reports", "summary": "Follow overall attendance and progress across Academic subjects, Ward, SGT, and Block Posting." },
-      { "title": "Stay on top of reminders", "summary": "Receive relevant attendance reminders and a Block Posting reminder one day before a placement ends, with another on the end date if no later placement is scheduled." },
-      { "title": "Use the app offline", "summary": "Keep your selected font and core app experience available when offline." }
+      { "title": "Restore Academic and Clinical defaults", "summary": "Restore app-provided schedules and planned totals, choose whether to keep marked attendance, and get a notice when the restore completes." },
+      { "title": "Track Block Posting separately", "summary": "Use the Logbook for department placements and optional Roster Duty attendance without mixing it with Academic or Clinical records." },
+      { "title": "Follow attendance progress and reminders", "summary": "Review progress across subjects and placements, see guidance for active postings, and get relevant schedule and placement reminders." },
+      { "title": "Export and review your attendance", "summary": "Choose Academic, Clinical, Block Posting, or all records for reports, and follow progress from Home and the dedicated progress views." },
+      { "title": "Personalise your Attendenz experience", "summary": "Choose your font, theme, and navigation style, and use the core app experience offline." }
     ],
     "fixes": [
-      { "title": "More accurate export summaries", "summary": "Overall percentages now reflect the Academic, Clinical, and Block Posting records included in your export, or just the selected category. Block Posting PDF labels are clearer." },
-      { "title": "A safety snapshot before restoring defaults", "summary": "Your current app data is saved in a named snapshot before Academic or Clinical defaults are restored, so you can restore the saved version later." },
-      { "title": "More compact attendance screens", "summary": "The Academic Dashboard shortcut takes up less space, Roster Duty settings stay tucked away until opened, and completed Block Progress cards are more compact." },
-      { "title": "A clearer attendance view", "summary": "Unscheduled Clinical rotations no longer appear." },
-      { "title": "A tidier Logbook", "summary": "Roster-duty details stay tucked away in placement settings until you add or edit them." },
-      { "title": "A simpler Dashboard shortcut", "summary": "The Dashboard button now has a pill-shaped design." },
-      { "title": "More dependable daily lists", "summary": "Today’s schedule prioritises sessions that still have planned attendance, in time order." },
-      { "title": "Smoother screens", "summary": "Scrolling, pop-ups, date selection, and confirmation messages behave more consistently." },
-      { "title": "More reliable records", "summary": "Attendance history, undo and redo, reminders, and data restore are more dependable." },
-      { "title": "A clearer Manage tab", "summary": "Schedule windows, controls, and section labels are easier to use." }
+      { "title": "More accurate attendance reports", "summary": "Exported percentages now match the records and categories in your report, and Block Posting is labelled more clearly." },
+      { "title": "Safer data changes", "summary": "Restore actions, attendance history, and saved snapshots now work together more reliably." },
+      { "title": "Clearer Logbook and progress views", "summary": "Department settings and completed progress cards take less space, while active placement guidance stays easy to find." },
+      { "title": "More consistent attendance screens", "summary": "Schedule ordering, date selection, buttons, and pop-ups are easier to follow across the app." },
+      { "title": "More dependable daily guidance", "summary": "Attendance alerts and schedule reminders better reflect what still needs attention." }
     ]
   }
 }

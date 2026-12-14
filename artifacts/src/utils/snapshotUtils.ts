@@ -1,5 +1,4 @@
 import { idbGetAllChecked, storageClearChecked, storageCommitChecked, storageRemoveItem, storageRemoveItemChecked, flushStorageWrites, INSTALLATION_METADATA_KEYS } from '@/lib/idb';
-import { getActiveCurriculumName } from '@/lib/curriculumStore';
 import { APP_VERSION } from '@/lib/appVersion';
 import { CATEGORIES, INTEGRATED_SUBJECTS, WARD_SUBJECTS } from '@/lib/constants';
 import { assertBackupSize, filterStoredData, makeBackupEnvelope, validateBackupPayload, MAX_BACKUP_BYTES } from '@/utils/dataTransferSecurity';
@@ -145,7 +144,11 @@ const DATA_KEYS_TO_KEEP = [
 export function getSnapshots(): Snapshot[] {
   try {
     const raw = localStorage.getItem(SNAPSHOTS_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const snapshots = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(snapshots)) return [];
+    return snapshots.map(snapshot => snapshot && typeof snapshot === 'object' && typeof snapshot.label === 'string'
+      ? { ...snapshot, label: snapshot.label.replace(/^.*? — /, '') }
+      : snapshot);
   } catch {
     return [];
   }
@@ -162,7 +165,7 @@ export async function createSnapshot(label: string = 'Auto Snapshot'): Promise<b
     const newSnapshot: Snapshot = {
       id: Date.now().toString(),
       timestamp: `${formatDateDDMMYY()} ${timeStr}`,
-      label: `${getActiveCurriculumName()} — ${label}`,
+      label,
       data,
     };
 
@@ -183,7 +186,7 @@ export async function createSnapshot(label: string = 'Auto Snapshot'): Promise<b
 export async function snapshotDayComplete(isComplete: boolean): Promise<boolean> {
   try {
     const todayStr = formatDateDDMMYY();
-      const label = `${getActiveCurriculumName()} — Day Complete (${todayStr})`;
+      const label = `Day Complete (${todayStr})`;
     const LAST_DAY_COMPLETE_KEY = 'attendenz_last_day_complete_date';
 
     if (isComplete) {

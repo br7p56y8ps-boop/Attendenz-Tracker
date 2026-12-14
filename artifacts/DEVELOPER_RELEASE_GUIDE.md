@@ -1,6 +1,6 @@
-# Attendenz Update Protocol Guide
+# Attendenz Developer and Release Guide
 
-This guide belongs beside [`release.config.json`](./release.config.json). It explains how future developers should release versioned builds without accidentally auto-updating older users.
+This guide belongs beside [`release.config.json`](./release.config.json). It is the single source for release procedures and developer guidance; add future developer advice here instead of creating another standalone protocol or how-to file.
 
 ## Current release policy
 
@@ -8,12 +8,12 @@ The current configuration is:
 
 ```json
 {
-  "version": "1.7.8",
+  "version": "1.7.9",
   "releaseType": "minor",
   "updateMode": "manual",
   "updateProtocol": 2,
-  "automaticFromVersion": "1.7.8",
-  "summary": "Student-controlled Logbook tracking, clearer attendance cards, and more consistent Home attendance ordering."
+  "automaticFromVersion": "1.7.9",
+  "summary": "More flexible attendance exports, safe preset routine resets, and clearer Block Progress and attendance screens."
 }
 ```
 
@@ -113,6 +113,18 @@ Use:
 ```
 
 This keeps the protocol fields valid while preventing current clients from entering the automatic path.
+
+## What's New entries
+
+`artifacts/release-notes.json` is the source for the What's New content shown to users. Keep older version entries so users can view the notes for the version they install or select in App Info.
+
+- Add the current release under its exact version key. Keep `upgrades` and `fixes` as separate arrays of `{ "title": "…", "summary": "…" }` entries.
+- Include no more than five entries in `upgrades` and no more than five in `fixes` for each release.
+- Summarise related work as broad user-facing outcomes. Do not enumerate every small fix or describe implementation details.
+- Put new features and capabilities under `upgrades`; put corrections and reliability improvements under `fixes`.
+- Keep titles short and summaries concise, plain-language, and useful to students. Order the most important release outcomes first.
+- Preserve prior version entries when adding a release. Edit only the intended release key unless the user asks to revise older notes.
+- After editing, validate the JSON, run the production build, and confirm the generated `dist/public/version.json` contains the intended release notes.
 
 ## Build revisions
 
