@@ -19,6 +19,7 @@ export interface NotificationPreferences {
   beforeClassWarnings: boolean;
   allScheduledClasses: boolean;
   manageChanges: boolean;
+  restoreChanges: boolean;
   updateAvailable: boolean;
   blockPlacementReminder: boolean;
   updateCompleted: boolean;
@@ -63,6 +64,7 @@ const DEFAULT_PREFERENCES: NotificationPreferences = {
   beforeClassWarnings: true,
   allScheduledClasses: false,
   manageChanges: true,
+  restoreChanges: true,
   updateAvailable: true,
   blockPlacementReminder: true,
   updateCompleted: true,
@@ -179,7 +181,7 @@ export function setNotificationPreferences(preferences: NotificationPreferences)
 const GROUP_FOR_PREFERENCE: Partial<Record<keyof NotificationPreferences, NotificationGroup>> = {
   needAttentionSummary: 'attendance', needAttentionSubjects: 'attendance', safeToMiss: 'attendance', beforeClassWarnings: 'attendance', unmarkedAttendanceToday: 'attendance',
   lastPlannedClassToday: 'dailySchedule', firstClassOfDay: 'dailySchedule', allScheduledClasses: 'dailySchedule',
-  manageChanges: 'activity', dataTransfer: 'activity',
+  manageChanges: 'activity', dataTransfer: 'activity', restoreChanges: 'activity',
   updateAvailable: 'updates', updateCompleted: 'updates',
 };
 
@@ -334,6 +336,10 @@ export async function showNotificationIfEnabled(
 
 export function notifyManageChange(body: string): Promise<boolean> {
   return showNotificationIfEnabled('manageChanges', 'Routine Updated', body, 'attendenz-manage-change');
+}
+
+export function notifyRestoreChange(body: string): Promise<boolean> {
+  return showNotificationIfEnabled('restoreChanges', 'Restore Complete', body, `attendenz-restore-change-${Date.now()}`);
 }
 
 export function notifyUpdateCompleted(version: string): Promise<boolean> {

@@ -1,8 +1,8 @@
 {
-  "version": "1.7.8",
+  "version": "1.7.9",
   "releaseType": "minor",
   "updateMode": "manual",
   "updateProtocol": 2,
-  "automaticFromVersion": "1.7.8",
-  "summary": "Student-controlled Logbook tracking, clearer attendance cards, and more consistent Home attendance ordering."
+  "automaticFromVersion": "1.7.9",
+  "summary": "More flexible attendance exports, safe preset routine resets, and clearer Block Progress and attendance screens."
 }

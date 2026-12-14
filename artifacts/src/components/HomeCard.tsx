@@ -603,7 +603,7 @@ export const BlockAttendanceCard = ({ department, sessionLabel, dateStr, value, 
     ) : <button key={status} type="button" onClick={() => setPendingSelection(status)} className={cn('attendance-option-button h-11 flex-1 rounded-2xl border bg-background/70 text-xs font-extrabold text-muted-foreground transition-all sm:text-sm', status === 'attended' && 'hover:bg-emerald-500/10 hover:text-emerald-600', status === 'missed' && 'hover:bg-rose-500/10 hover:text-rose-600', status === 'off' && 'hover:bg-amber-500/10 hover:text-amber-600')}>{status === 'off' ? 'Holiday' : status === 'attended' ? 'Attended' : 'Missed'}</button>)}</div>
   );
 
-  return <motion.article ref={cardRef} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22 }} className={cn('relative mb-3 overflow-hidden rounded-2xl border bg-card', border)}>
+  return <motion.article ref={cardRef} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22 }} className={cn('relative overflow-hidden rounded-2xl border bg-card', border)}>
     <div className={cn('p-5', tint)}>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0 flex-1">

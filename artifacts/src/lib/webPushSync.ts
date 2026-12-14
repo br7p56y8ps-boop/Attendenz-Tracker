@@ -749,7 +749,7 @@ export function ReminderSyncProvider({ children }: { children: ReactNode }) {
           leadMinutes: preferences.leadMinutes,
           nightlyReminderTime: preferences.nightlyReminderTime,
         },
-        blockPlacementReminder: nextPlacementReminder && nextPlacementReminder.reminderDate >= localToday ? nextPlacementReminder : null,
+        blockPlacementReminder: nextPlacementReminder && nextPlacementReminder.endDate >= localToday ? nextPlacementReminder : null,
         occurrences: buildOccurrences({
           subjectMode: custom.subjectMode,
           customSubjects: custom.customSubjects,

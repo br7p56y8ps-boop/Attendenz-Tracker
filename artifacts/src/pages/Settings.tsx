@@ -32,6 +32,7 @@ import {
   NOTIFICATION_SETTINGS_CHANGED_EVENT,
   setNotificationPreferences,
   notifyDataTransfer,
+  notifyRestoreChange,
   type NotificationLeadMinutes,
   type NotificationPreferences,
 } from '@/lib/webPush';
@@ -60,7 +61,49 @@ function SettingRow({ icon, title, description, onClick, tone = 'primary' }: { i
   );
 }
 
-type NotificationChildKey = 'needAttentionSummary' | 'needAttentionSubjects' | 'safeToMiss' | 'beforeClassWarnings' | 'unmarkedAttendanceToday' | 'lastPlannedClassToday' | 'firstClassOfDay' | 'allScheduledClasses' | 'manageChanges' | 'dataTransfer' | 'updateAvailable' | 'updateCompleted';
+type NotificationChildKey = 'needAttentionSummary' | 'needAttentionSubjects' | 'safeToMiss' | 'beforeClassWarnings' | 'unmarkedAttendanceToday' | 'lastPlannedClassToday' | 'firstClassOfDay' | 'allScheduledClasses' | 'manageChanges' | 'dataTransfer' | 'restoreChanges' | 'updateAvailable' | 'updateCompleted';
+
+type PresetRestoreAction = 'academic-routine' | 'clinical-routine' | 'academic-data' | 'clinical-data' | 'academic-data-attendance' | 'clinical-data-attendance';
+const PRESET_RESTORE_OPTIONS: Array<{ id: PresetRestoreAction; title: string; description: string }> = [
+  { id: 'academic-routine', title: 'Restore Academic Routine', description: 'Restore class days to Attendenz app defaults.' },
+  { id: 'academic-data', title: 'Restore Academic Data', description: 'Restore class days, planned totals, and subject names to Attendenz app defaults. Keep attendance.' },
+  { id: 'academic-data-attendance', title: 'Restore Academic Data & Clear Attendance', description: 'Restore Attendenz app defaults and clear attendance for app-provided subjects.' },
+  { id: 'clinical-routine', title: 'Restore Clinical Placement Durations', description: 'Restore placement dates to Attendenz app defaults.' },
+  { id: 'clinical-data', title: 'Restore Clinical Data', description: 'Restore placement dates, planned totals, times, and names to Attendenz app defaults. Keep attendance.' },
+  { id: 'clinical-data-attendance', title: 'Restore Clinical Data & Clear Attendance', description: 'Restore Attendenz app defaults and clear attendance for app-provided placements.' },
+];
+const PRESET_RESTORE_CONFIRMATIONS: Record<PresetRestoreAction, { title: string; message: string; button: string }> = {
+  'academic-routine': {
+    title: 'Restore Academic Routine?',
+    message: 'This restores scheduled class days for app-provided Academic subjects to Attendenz app defaults. Your attendance and any subjects you added will stay unchanged. A safety snapshot will be saved first and can be restored from Snapshots & Storage.',
+    button: 'Restore Class Days',
+  },
+  'clinical-routine': {
+    title: 'Restore Clinical Placement Durations?',
+    message: 'This restores dates for app-provided Clinical placements to Attendenz app defaults. Your attendance, placement times, and any placements you added will stay unchanged. A safety snapshot will be saved first and can be restored from Snapshots & Storage.',
+    button: 'Restore Placement Dates',
+  },
+  'academic-data': {
+    title: 'Restore Academic Data?',
+    message: 'This restores class days, planned totals, and names for app-provided Academic subjects to Attendenz app defaults. Your attendance and any subjects you added will stay unchanged. A safety snapshot will be saved first and can be restored from Snapshots & Storage.',
+    button: 'Restore Academic Data',
+  },
+  'clinical-data': {
+    title: 'Restore Clinical Data?',
+    message: 'This restores dates, planned totals, times, and names for app-provided Clinical placements to Attendenz app defaults. Your attendance and any subjects or placements you added will stay unchanged. A safety snapshot will be saved first and can be restored from Snapshots & Storage.',
+    button: 'Restore Clinical Data',
+  },
+  'academic-data-attendance': {
+    title: 'Restore Academic Data & Clear Attendance?',
+    message: 'This restores class days, planned totals, and names for app-provided Academic subjects to Attendenz app defaults, then clears the attendance you marked for them. Any subjects you added and their attendance will stay unchanged. A safety snapshot will be saved first and can be restored from Snapshots & Storage.',
+    button: 'Restore & Clear Attendance',
+  },
+  'clinical-data-attendance': {
+    title: 'Restore Clinical Data & Clear Attendance?',
+    message: 'This restores dates, planned totals, times, and names for app-provided Clinical placements to Attendenz app defaults, then clears the attendance you marked for them. Any subjects or placements you added and their attendance will stay unchanged. A safety snapshot will be saved first and can be restored from Snapshots & Storage.',
+    button: 'Restore & Clear Attendance',
+  },
+};
 
 type NotificationChild = { key: NotificationChildKey; title: string; description: string };
 
@@ -86,6 +129,7 @@ const DAILY_SCHEDULE_CHILDREN: NotificationChild[] = [
 const ACTIVITY_CHILDREN: NotificationChild[] = [
   { key: 'manageChanges', title: 'Changes Made in Manage', description: 'Local in-app notification after a change in Manage is saved.' },
   { key: 'dataTransfer', title: 'Routine or App Data Transfer', description: 'Local in-app notification after routine or app data transfer completes.' },
+  { key: 'restoreChanges', title: 'Restore Changes', description: 'Local notification after Academic or Clinical data is restored.' },
 ];
 
 const UPDATE_CHILDREN: NotificationChild[] = [
@@ -207,7 +251,7 @@ export default function Settings() {
     };
   }, [isEditingName]);
   const handleSaveName = () => { if (nameInput.trim()) updateUsername(nameInput.trim()); setIsEditingName(false); };
-  const { subjects, wards, homeSelections, finishedMap, preferredPercentage, setPreferredPercentage } = useAttendance();
+  const { subjects, wards, homeSelections, finishedMap, preferredPercentage, setPreferredPercentage, clearPresetAttendance } = useAttendance();
   const recordDashboardActivity = async (text: string, kind: string) => {
     try {
       const raw = await idbGet('att_dashboard_activity_v1');
@@ -230,7 +274,7 @@ export default function Settings() {
       storageSetItem(ORPHANED_RECORDS_KEY, next);
     } catch {}
   };
-  const { customSubjects, customWards, userAddedSubjects, presetWardSchedule, subjectMode, setWhatsNewOpen, getSubjectPlannedTotal, getPresetWardTotalPlanned, getCustomWardTotalPlanned, getSubjectIdByName } = useCustomData();
+  const { customSubjects, customWards, userAddedSubjects, presetWardSchedule, subjectMode, setWhatsNewOpen, getSubjectPlannedTotal, getPresetWardTotalPlanned, getCustomWardTotalPlanned, getSubjectIdByName, resetPresetAcademicRoutine, resetPresetWardPlacementDurations, restorePresetAcademicData, restorePresetClinicalData } = useCustomData();
   const canonicalAttendanceKey = (type: 'subject' | 'ward', id: string | undefined, name: string) => {
     if (id) return type === 'ward' ? getWardAttendanceKey(id) : getAcademicAttendanceKey(id);
     quarantineUnresolvedAttendance(type, name, null);
@@ -239,6 +283,8 @@ export default function Settings() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const backupFileInputRef = useRef<HTMLInputElement>(null);
   const [showDeleteDataDialog, setShowDeleteDataDialog] = useState(false);
+  const [showRoutineResetMenu, setShowRoutineResetMenu] = useState(false);
+  const [pendingRoutineReset, setPendingRoutineReset] = useState<PresetRestoreAction | null>(null);
   const [showUpdatePrompt, setShowUpdatePrompt] = useState(false);
   const [installedVersion] = useState<string>(() => {
     localStorage.setItem('att_app_version', APP_VERSION);
@@ -486,7 +532,7 @@ export default function Settings() {
 
   const [exportFormat, setExportFormat] = useState<'pdf' | 'excel' | 'csv'>('pdf');
   const [exportScope, setExportScope] = useState<'complete' | 'subject' | 'custom' | 'semester'>('complete');
-  const [exportSelectedSubject, setExportSelectedSubject] = useState<string>('');
+  const [exportSelectedCategory, setExportSelectedCategory] = useState<string>('');
   const [exportStartDate, setExportStartDate] = useState<string>('');
   const [exportEndDate, setExportEndDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [exportSemester, setExportSemester] = useState<string>('Current Month');
@@ -623,6 +669,49 @@ export default function Settings() {
     }));
   };
 
+  const confirmRoutineReset = async () => {
+    if (!pendingRoutineReset) return;
+    const action = pendingRoutineReset;
+    let presetDataRestored = false;
+    try {
+      const snapshotLabel = action.startsWith('academic') ? 'Before Academic Restore' : 'Before Clinical Restore';
+      if (!await createSnapshot(snapshotLabel)) {
+        setPendingRoutineReset(null);
+        import('sonner').then(({ toast }) => toast.error('Could not save a safety snapshot. Nothing was restored or cleared.'));
+        return;
+      }
+      setSnapshots(getSnapshots());
+      if (action === 'academic-routine') await resetPresetAcademicRoutine();
+      else if (action === 'clinical-routine') await resetPresetWardPlacementDurations();
+      else if (action.startsWith('academic')) {
+        await restorePresetAcademicData();
+        presetDataRestored = true;
+        if (action === 'academic-data-attendance') await clearPresetAttendance('academic');
+      } else {
+        await restorePresetClinicalData();
+        presetDataRestored = true;
+        if (action === 'clinical-data-attendance') await clearPresetAttendance('clinical');
+      }
+      setPendingRoutineReset(null);
+      const successMessage: Record<PresetRestoreAction, string> = {
+        'academic-routine': 'Academic class days restored.',
+        'clinical-routine': 'Clinical placement dates restored.',
+        'academic-data': 'Academic defaults restored. Attendance was kept.',
+        'clinical-data': 'Clinical defaults restored. Attendance was kept.',
+        'academic-data-attendance': 'Academic defaults restored and attendance cleared for app-provided subjects.',
+        'clinical-data-attendance': 'Clinical defaults restored and attendance cleared for app-provided placements.',
+      };
+      notifySuccess(successMessage[action]);
+      void notifyRestoreChange(successMessage[action]);
+    } catch (error) {
+      console.error('Routine reset failed.', error);
+      const failedWhileClearing = presetDataRestored && action.endsWith('-attendance');
+      import('sonner').then(({ toast }) => toast.error(failedWhileClearing
+        ? 'Default settings were restored, but attendance could not be cleared. Your attendance is unchanged.'
+        : 'Could not restore the app defaults. Your attendance was not changed.'));
+    }
+  };
+
   const handleExecuteExport = async () => {
     setExportMsg('');
     const rawItems: Array<{ name: string; category?: string; attended: number; total: number; plannedTotal: number; sgtId?: string; isWard?: boolean; attendanceKey?: string; finished?: boolean }> = [];
@@ -689,22 +778,21 @@ export default function Settings() {
     let filteredItems = rawItems;
     let filterTitle = 'Complete Attendance';
     if (exportScope === 'subject') {
-      if (!exportSelectedSubject) {
-        setExportMsg('Please select a subject or ward first.');
+      if (!exportSelectedCategory) {
+        setExportMsg('Please choose an attendance category first.');
         return;
       }
-      const [type, value] = exportSelectedSubject.split(':');
-      if (type === 'subject') {
-        filteredItems = rawItems.filter(i => i.name === value && !i.name.endsWith('(SGT)') && !i.name.endsWith('(Ward)'));
-        filterTitle = value;
-      } else if (type === 'sgt') {
-        filteredItems = rawItems.filter(i => i.sgtId === value);
-        filterTitle = filteredItems.length > 0 ? filteredItems[0].name : value;
-      } else if (type === 'ward') {
-        filteredItems = rawItems.filter(i => i.name === `${value} (Ward)`);
-        filterTitle = `${value} (Ward)`;
+      if (exportSelectedCategory === 'academic') {
+        filteredItems = rawItems.filter(item => !item.isWard && !item.sgtId);
+        filterTitle = 'Academic Attendance';
+      } else if (exportSelectedCategory === 'clinical') {
+        filteredItems = rawItems.filter(item => Boolean(item.isWard || item.sgtId));
+        filterTitle = 'Clinical Attendance';
+      } else if (exportSelectedCategory === 'block') {
+        filteredItems = [];
+        filterTitle = 'Block Posting Attendance';
       } else {
-        setExportMsg('Invalid subject selection.');
+        setExportMsg('Please choose a valid attendance category.');
         return;
       }
     } else if (exportScope === 'custom') {
@@ -740,15 +828,12 @@ export default function Settings() {
       } else if (total > 0) neededText = 'Target Achieved';
       return { name: item.name, category: item.category, attended, total, plannedTotal, pct, neededForTarget: neededText, isFinished: Boolean(item.finished), attendanceKey: item.attendanceKey };
     });
-    const overallAttended = reportItems.reduce((acc, c) => acc + c.attended, 0);
-    const overallTotal = reportItems.reduce((acc, c) => acc + c.total, 0);
-    const overallPct = overallTotal > 0 ? (overallAttended / overallTotal) * 100 : 0;
     const semesterDates = exportScope === 'semester' ? semesterRange(exportSemester) : null;
     const blockDateRange: { start: string; end: string } | null = exportScope === 'custom'
       ? { start: exportStartDate, end: exportEndDate }
       : semesterDates ? { start: semesterDates.s, end: semesterDates.e } : null;
     const blockStats = new Map<string, { attended: number; missed: number; planned: number }>();
-    if (exportScope !== 'subject') blockPosting.config.placements.forEach(placement => {
+    if (exportScope !== 'subject' || exportSelectedCategory === 'block') blockPosting.config.placements.forEach(placement => {
       const sessions = getBlockPlannedSessions(placement, subjectMode).filter(session => !blockDateRange || (session.date >= blockDateRange.start && session.date <= blockDateRange.end));
       const stats = blockStats.get(placement.departmentId) || { attended: 0, missed: 0, planned: 0 };
       sessions.forEach(session => {
@@ -776,6 +861,9 @@ export default function Settings() {
           neededForTarget: total > 0 && pct >= target ? 'Target Achieved' : `${needed} needed`,
         };
       });
+    const overallAttended = [...reportItems, ...blockReportItems].reduce((sum, item) => sum + item.attended, 0);
+    const overallTotal = [...reportItems, ...blockReportItems].reduce((sum, item) => sum + item.total, 0);
+    const overallPct = overallTotal > 0 ? (overallAttended / overallTotal) * 100 : 0;
     if (filteredItems.length === 0 && blockReportItems.length === 0) {
       setExportMsg(exportScope === 'custom' ? 'No attendance records inside the selected date range — nothing to export yet.' : 'No attendance records inside the selected period — nothing to export yet.');
       return;
@@ -1015,19 +1103,9 @@ export default function Settings() {
           <button type="button" onClick={() => setActiveSettingModal('export')}><span className="settings-shortcut-icon"><Upload className="h-4 w-4" /></span><span><small>DATA</small><strong>Export Data</strong></span></button>
         </div>
 
-        {/* 2. Storage & Data */}
+        {/* 2. App Settings */}
         <div className="contents">
-          <StickySectionLabel label="Storage & Data" stackIndex={1} zClass="z-30" />
-          <div className="bg-card/80 backdrop-blur-xl border border-border/70 rounded-2xl shadow-sm overflow-hidden divide-y divide-border/40">
-            <SettingRow icon={<Database className="w-4 h-4" />} title="Backup / Transfer" description="Backup, restore, or transfer your complete app data." tone="blue" onClick={() => setBackupTransferOpen(true)} />
-            <SettingRow icon={<SnapshotIcon className="w-4 h-4" />} title="Snapshots & Storage" description="Manage local state backups & cache" tone="primary" onClick={() => setActiveSettingModal('snapshot')} />
-            <SettingRow icon={<Database className="w-4 h-4" />} title="Data Protection & Storage" description={runtimeStorageInfo.techTitle} tone="emerald" onClick={() => setActiveSettingModal('dataProtection')} />
-          </div>
-        </div>
-
-        {/* 3. App Settings */}
-        <div className="contents">
-          <StickySectionLabel label="App Settings" stackIndex={2} zClass="z-30" />
+          <StickySectionLabel label="App Settings" stackIndex={1} zClass="z-30" />
           <div className="bg-card/80 backdrop-blur-xl border border-border/70 rounded-2xl shadow-sm overflow-hidden">
             <div className="divide-y divide-border/40">
               <div className="flex items-center gap-3 p-3.5 sm:p-4">
@@ -1040,6 +1118,16 @@ export default function Settings() {
               <SettingRow icon={<Palette className="w-4 h-4" />} title="Theme & Appearance" description="Choose light/dark mode and an accent color" tone="primary" onClick={() => setActiveSettingModal('theme')} />
               <SettingRow icon={<PanelBottom className="w-4 h-4" />} title="Nav Bar Style" description="Choose a fixed or floating navigation bar" tone="primary" onClick={() => setActiveSettingModal('navBarStyle')} />
             </div>
+          </div>
+        </div>
+        {/* 3. Storage & Data */}
+        <div className="contents">
+          <StickySectionLabel label="Storage & Data" stackIndex={2} zClass="z-30" />
+          <div className="bg-card/80 backdrop-blur-xl border border-border/70 rounded-2xl shadow-sm overflow-hidden divide-y divide-border/40">
+            <SettingRow icon={<Database className="w-4 h-4" />} title="BackUp or Restore" description="Back up, restore, or transfer your complete app data." tone="blue" onClick={() => setBackupTransferOpen(true)} />
+            <SettingRow icon={<SnapshotIcon className="w-4 h-4" />} title="Snapshots & Storage" description="Manage local state backups & cache" tone="primary" onClick={() => setActiveSettingModal('snapshot')} />
+            <SettingRow icon={<Database className="w-4 h-4" />} title="Data Protection & Storage" description={runtimeStorageInfo.techTitle} tone="emerald" onClick={() => setActiveSettingModal('dataProtection')} />
+            <SettingRow icon={<RefreshCw className="w-4 h-4" />} title="Restore Academic & Clinical" description="Restore Attendenz app defaults; optionally clear attendance." tone="amber" onClick={() => setShowRoutineResetMenu(true)} />
           </div>
         </div>
         {/* 4. App Info */}
@@ -1056,18 +1144,31 @@ export default function Settings() {
           </div>
         </div>
 
+          <ModalSheet open={showRoutineResetMenu} onClose={() => setShowRoutineResetMenu(false)} ariaLabel="Restore Academic and Clinical" maxWidth="max-w-sm" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">Restore Academic & Clinical</h3><p className="mt-1 text-[10px] text-muted-foreground">Only app-provided subjects are affected.</p></div>} bodyClassName="space-y-2 p-4 text-left max-h-[70dvh] overflow-y-auto">
+            {subjectMode !== 'preloaded' && <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-[10px] leading-relaxed text-muted-foreground">You’re using a custom routine. Its subjects and attendance won’t be changed, and there are no app-provided subjects to restore.</p>}
+            {PRESET_RESTORE_OPTIONS.map(option => (
+              <button key={option.id} type="button" disabled={subjectMode !== 'preloaded'} onClick={() => { setPendingRoutineReset(option.id); setShowRoutineResetMenu(false); }} className="w-full rounded-xl border border-border bg-card p-3 text-left text-xs font-extrabold text-foreground disabled:opacity-40">
+                {option.title}<span className="mt-1 block text-[10px] font-medium leading-relaxed text-muted-foreground">{option.description}</span>
+              </button>
+            ))}
+          </ModalSheet>
+          <ModalSheet open={pendingRoutineReset !== null} onClose={() => setPendingRoutineReset(null)} ariaLabel={pendingRoutineReset ? PRESET_RESTORE_CONFIRMATIONS[pendingRoutineReset].title : 'Confirm restore'} maxWidth="max-w-sm" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">{pendingRoutineReset ? PRESET_RESTORE_CONFIRMATIONS[pendingRoutineReset].title : 'Confirm restore'}</h3></div>} bodyClassName="space-y-3 p-4 text-left">
+            {pendingRoutineReset && <p className="text-xs leading-relaxed text-muted-foreground">{PRESET_RESTORE_CONFIRMATIONS[pendingRoutineReset].message}</p>}
+            <div className="flex gap-2"><button type="button" onClick={() => setPendingRoutineReset(null)} className="action-button action-button--cancel flex-1">Cancel</button><button type="button" onClick={() => void confirmRoutineReset()} className="action-button action-button--warning flex-1 text-[10px] leading-tight">{pendingRoutineReset ? PRESET_RESTORE_CONFIRMATIONS[pendingRoutineReset].button : 'Confirm'}</button></div>
+          </ModalSheet>
+
           <ModalSheet open={logbookModeMessage !== null} onClose={() => setLogbookModeMessage(null)} ariaLabel="Block Posting Logbook setting updated" maxWidth="max-w-sm" header={<div className="text-center"><span className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primary"><ClipboardCheck className="h-5 w-5" /></span><h3 className="text-sm font-bold text-foreground">Block Posting Logbook {logbookModeMessage ? 'On' : 'Off'}</h3></div>} bodyClassName="space-y-4 p-5 text-center">
             <p className="text-xs leading-relaxed text-muted-foreground">{logbookModeMessage ? 'On — Show and mark Block Logbook. Academic and Clinical attendance stays visible for reference.' : 'Off — Logbook is hidden from Home. Academic and Clinical attendance works normally.'}</p>
             <button type="button" onClick={() => setLogbookModeMessage(null)} className="action-button action-button--neutral w-full">Got it</button>
           </ModalSheet>
 
-          <ModalSheet open={backupTransferOpen} onClose={() => setBackupTransferOpen(false)} ariaLabel="Backup and transfer" maxWidth="max-w-lg" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">Backup / Transfer</h3><p className="mt-1 text-[10px] text-muted-foreground">Complete app backup keeps both Preset and Custom workspaces.</p></div>} bodyClassName="p-6 space-y-4 text-left">
+          <ModalSheet open={backupTransferOpen} onClose={() => setBackupTransferOpen(false)} ariaLabel="Export/Transfer" maxWidth="max-w-lg" header={<div className="text-center"><h3 className="text-sm font-bold text-foreground">Export/Transfer</h3><p className="mt-1 text-[10px] text-muted-foreground">Complete app backup keeps both Preset and Custom workspaces.</p></div>} bodyClassName="p-6 space-y-4 text-left">
 
                   {busy && <p className="text-xs font-semibold text-center text-primary bg-primary/10 py-2 rounded-xl">{busy}</p>}
 
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-2 flex items-center gap-1.5">
-                      <Send className="w-3.5 h-3.5" /> Backup / Transfer
+                      <Send className="w-3.5 h-3.5" /> Export/Transfer
                     </p>
                     <div className="space-y-2">
                       <button
@@ -1266,8 +1367,8 @@ export default function Settings() {
                           )}
                         </div>
                         <NotificationGroupCard title="Attendance & Risk Reminders" description="Nightly, before-class, and unmarked-attendance alerts." expanded={Boolean(expandedNotificationGroups.attendance)} onExpand={() => toggleNotificationGroup('attendance')} children={ATTENDANCE_REMINDER_CHILDREN} disabled={notificationControlsDisabled} leadMinutes={notificationPreferences.leadMinutes} onLeadMinutesChange={value => updateNotificationPreference('leadMinutes', value)} nightlyReminderTime={notificationPreferences.nightlyReminderTime} onNightlyReminderTimeChange={value => updateNotificationPreference('nightlyReminderTime', value)} getChildChecked={key => Boolean(notificationPreferences[key])} onChildChange={(key, value) => updateNotificationToggle(key, value)} />
-                        <NotificationGroupCard title="Daily Schedule Reminders" description="Upcoming schedule reminders." expanded={Boolean(expandedNotificationGroups.dailySchedule)} onExpand={() => toggleNotificationGroup('dailySchedule')} children={DAILY_SCHEDULE_CHILDREN} extraContent={<div className={cn('flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-background/50 p-2.5', notificationControlsDisabled && 'opacity-50')}><span className="min-w-0"><span className="block text-[11px] font-semibold text-foreground">Block Posting placement reminder</span><span className="mt-0.5 block text-[10px] leading-relaxed text-muted-foreground">Remote push one day before a placement ends when no later department has been scheduled.</span></span><SettingToggle checked={notificationPreferences.blockPlacementReminder} onChange={value => updateNotificationPreference('blockPlacementReminder', value)} label="Block Posting placement reminder" disabled={notificationControlsDisabled} /></div>} disabled={notificationControlsDisabled} getChildChecked={key => Boolean(notificationPreferences[key])} onChildChange={(key, value) => updateNotificationToggle(key, value)} />
-                        <NotificationGroupCard title="Activity & Data Changes" description="Local confirmations for routine and data changes." expanded={Boolean(expandedNotificationGroups.activity)} onExpand={() => toggleNotificationGroup('activity')} children={ACTIVITY_CHILDREN} disabled={notificationControlsDisabled} getChildChecked={key => Boolean(notificationPreferences[key])} onChildChange={(key, value) => updateNotificationToggle(key, value)} />
+                        <NotificationGroupCard title="Daily Schedule Reminders" description="Upcoming schedule reminders." expanded={Boolean(expandedNotificationGroups.dailySchedule)} onExpand={() => toggleNotificationGroup('dailySchedule')} children={DAILY_SCHEDULE_CHILDREN} extraContent={<div className={cn('flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-background/50 p-2.5', notificationControlsDisabled && 'opacity-50')}><span className="min-w-0"><span className="block text-[11px] font-semibold text-foreground">Block Posting placement reminder</span><span className="mt-0.5 block text-[10px] leading-relaxed text-muted-foreground">Remote reminders one day before and on a placement’s end date if no later department is scheduled.</span></span><SettingToggle checked={notificationPreferences.blockPlacementReminder} onChange={value => updateNotificationPreference('blockPlacementReminder', value)} label="Block Posting placement reminder" disabled={notificationControlsDisabled} /></div>} disabled={notificationControlsDisabled} getChildChecked={key => Boolean(notificationPreferences[key])} onChildChange={(key, value) => updateNotificationToggle(key, value)} />
+                        <NotificationGroupCard title="App & Data Changes" description="Local notifications for saved changes, transfers, and restores." expanded={Boolean(expandedNotificationGroups.activity)} onExpand={() => toggleNotificationGroup('activity')} children={ACTIVITY_CHILDREN} disabled={notificationControlsDisabled} getChildChecked={key => Boolean(notificationPreferences[key])} onChildChange={(key, value) => updateNotificationToggle(key, value)} />
                         <NotificationGroupCard title="App Updates" description="Local update notices and confirmations." expanded={Boolean(expandedNotificationGroups.updates)} onExpand={() => toggleNotificationGroup('updates')} children={UPDATE_CHILDREN} disabled={notificationControlsDisabled} getChildChecked={key => Boolean(notificationPreferences[key])} onChildChange={(key, value) => updateNotificationToggle(key, value)} />
                       </div>
                     )}
@@ -1388,11 +1489,10 @@ export default function Settings() {
                                     <p className="text-[10px] text-muted-foreground">{s.timestamp}</p>
                                   </div>
                                   <div className="flex items-center gap-1.5 shrink-0">
-                                    <button onClick={() => setSnapshotToRestore(s)} className="action-button action-button--transfer action-button--compact">
+                                    <button type="button" onClick={() => setSnapshotToRestore(s)} className="action-button action-button--transfer action-button--icon action-button--compact" title="Restore Snapshot" aria-label={`Restore snapshot: ${s.label}`}>
                                       <RefreshCw className="w-3 h-3" />
-                                      Restore
                                     </button>
-                                    <button onClick={() => setSnapshotToDelete(s)} className="action-button action-button--danger action-button--compact" title="Delete Snapshot">
+                                    <button type="button" onClick={() => setSnapshotToDelete(s)} className="action-button action-button--danger action-button--icon action-button--compact" title="Delete Snapshot" aria-label={`Delete snapshot: ${s.label}`}>
                                       <Trash2 className="w-3.5 h-3.5" />
                                     </button>
                                   </div>
@@ -1427,34 +1527,22 @@ export default function Settings() {
                         <div className="space-y-1.5">
                           <label className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">Export Scope</label>
                           <select value={exportScope} onChange={(e) => setExportScope(e.target.value as any)} className="w-full bg-muted/50 border border-border/80 rounded-xl px-3 py-2 text-xs font-bold text-foreground outline-none focus:ring-2 focus:ring-primary/20">
-                            <option value="complete">Complete Attendance (All Subjects & Wards)</option>
-                            <option value="subject">Subject-wise Filter</option>
+                            <option value="complete">Complete Attendance (All Categories)</option>
+                            <option value="subject">Category-wise Filter</option>
                             <option value="custom">Custom Date Range</option>
                             <option value="semester">Semester / Academic Period</option>
                           </select>
                         </div>
                         {exportScope === 'subject' && (
                           <div className="space-y-1">
-                            <label className="text-[10px] font-bold text-muted-foreground">Select Subject / Ward</label>
-                            <select value={exportSelectedSubject} onChange={(e) => setExportSelectedSubject(e.target.value)} className="w-full bg-muted/50 border border-border/80 rounded-xl px-3 py-2 text-xs font-semibold text-foreground outline-none">
-                              <option value="">-- Choose Subject --</option>
-                              {subjectMode === 'preloaded' ? (
-                                <>
-                                  {CATEGORIES.flatMap(c => c.subjects).map(s => (<option key={`subject:${s.name}`} value={`subject:${s.name}`}>{s.name}</option>))}
-                                  {INTEGRATED_SUBJECTS.map(s => (<option key={`subject:${s.name}`} value={`subject:${s.name}`}>{s.name}</option>))}
-                                  {userAddedSubjects.filter(s => !(s.subjectType === 'allied' && s.parentName === 'Small Group Teaching')).map(s => (<option key={`subject:${s.name}`} value={`subject:${s.name}`}>{s.name}</option>))}
-                                  {userAddedSubjects.filter(s => s.subjectType === 'allied' && s.parentName === 'Small Group Teaching').map(s => (<option key={`sgt:${s.id}`} value={`sgt:${s.id}`}>{s.name} (SGT)</option>))}
-                                  {WARD_SUBJECTS.map(w => (<option key={`ward:${w.name}`} value={`ward:${w.name}`}>{w.name} (Ward)</option>))}
-                                  {presetWardSchedule.filter(e => !WARD_SUBJECTS.some(w => w.name === e.ward)).map((e, idx) => (<option key={`ward:${e.ward}:${idx}`} value={`ward:${e.ward}`}>{e.ward} (Ward)</option>))}
-                                </>
-                              ) : (
-                                <>
-                                  {customSubjects.filter(s => !(s.subjectType === 'allied' && s.parentName === 'Small Group Teaching')).map(s => (<option key={`subject:${s.name}`} value={`subject:${s.name}`}>{s.name}</option>))}
-                                  {customSubjects.filter(s => s.subjectType === 'allied' && s.parentName === 'Small Group Teaching').map(s => (<option key={`sgt:${s.id}`} value={`sgt:${s.id}`}>{s.name} (SGT)</option>))}
-                                  {customWards.map(w => (<option key={`ward:${w.name}`} value={`ward:${w.name}`}>{w.name} (Ward)</option>))}
-                                </>
-                              )}
+                            <label className="text-[10px] font-bold text-muted-foreground">Select Attendance Category</label>
+                            <select value={exportSelectedCategory} onChange={(e) => setExportSelectedCategory(e.target.value)} className="w-full bg-muted/50 border border-border/80 rounded-xl px-3 py-2 text-xs font-semibold text-foreground outline-none">
+                              <option value="">-- Choose Category --</option>
+                              <option value="academic">Academic (Lectures & Integrated)</option>
+                              <option value="clinical">Clinical (Ward & SGT)</option>
+                              {(blockPosting.config.logbookEnabled || blockPosting.config.placements.length > 0 || Object.keys(blockPosting.attendance).length > 0) && <option value="block">Block Posting</option>}
                             </select>
+                            <p className="text-[9px] leading-relaxed text-muted-foreground">Academic and Clinical include subjects you added in those areas. Saved Block Posting records remain exportable when Logbook is off.</p>
                           </div>
                         )}
                         {exportScope === 'custom' && (
