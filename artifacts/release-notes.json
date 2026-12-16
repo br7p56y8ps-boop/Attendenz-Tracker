@@ -438,5 +438,20 @@
       { "title": "More consistent attendance screens", "summary": "Schedule ordering, date selection, buttons, and pop-ups are easier to follow across the app." },
       { "title": "More dependable daily guidance", "summary": "Attendance alerts and schedule reminders better reflect what still needs attention." }
     ]
+  },
+  "1.7.10": {
+    "upgrades": [
+      { "title": "Restore Academic and Clinical defaults", "summary": "Restore app-provided schedules and planned totals, choose whether to keep marked attendance, and get a notice when the restore completes." },
+      { "title": "Track Block Posting separately", "summary": "Use the Logbook for department placements and optional Roster Duty attendance without mixing it with Academic or Clinical records." },
+      { "title": "Follow attendance progress and reminders", "summary": "Review progress across subjects and placements, see guidance for active postings, and get relevant schedule and placement reminders." },
+      { "title": "Export and review your attendance", "summary": "Choose Academic, Clinical, Block Posting, or all records for reports, and follow progress from Home and the dedicated progress views." },
+      { "title": "Personalise your Attendenz experience", "summary": "Choose your font, theme, and navigation style, and use the core app experience offline." }
+    ],
+    "fixes": [
+      {
+        "title": "A smoother app experience",
+        "summary": "App-wide interactions and presentation have been refined for a clearer, more consistent experience across screens and themes."
+      }
+    ]
   }
 }

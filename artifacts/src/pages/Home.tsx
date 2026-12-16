@@ -161,9 +161,8 @@ export default function Home() {
   }, []);
   const isUpdateAvailable = compareVersions(serverVersion, installedVersion) > 0
     || (serverVersion === installedVersion && serverBuildRevision !== BUILD_REVISION);
-  const [updateNoticeDismissed] = useState<boolean>(() => sessionStorage.getItem('att_update_notice_dismissed') === 'true');
   const [reminderInfoOpen, setReminderInfoOpen] = useState(false);
-  const showUpdatePill = isUpdateAvailable && !updateNoticeDismissed;
+  const showUpdatePill = isUpdateAvailable;
   const [online, setOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
   useEffect(() => {
     const on = () => setOnline(true);
@@ -821,7 +820,7 @@ export default function Home() {
                   className="flex-shrink-0 flex flex-col items-center justify-center cursor-pointer rounded-xl"
                   style={{
                     width: ITEM_WIDTH,
-                    height: '4rem',
+                    height: '3.25rem',
                     transform: `perspective(500px) rotateY(${rotateY}deg) scale(${scale})`,
                     opacity: Math.max(0.35, opacity),
                     transition: isDragging.current ? 'none' : 'all 0.2s ease-out',
@@ -966,7 +965,7 @@ export default function Home() {
   );
   return (
     <Layout
-      mainClassName="!overflow-hidden"
+      mainClassName={cn('!overflow-hidden flex flex-col', showMarkAttendance && 'home-attendance-main')}
       contentClassName="h-full min-h-0 flex flex-col"
       headerTitle={showMarkAttendance ? 'Attendance' : undefined}
       headerDescription={showMarkAttendance ? (blockConfig.logbookEnabled ? 'Academic and Clinical attendance for reference' : 'Mark and review classes for the selected date') : undefined}
@@ -989,7 +988,7 @@ export default function Home() {
           {dateWheel}
         </div>
         <button type="button" onClick={() => setShowMarkAttendance(false)} className="mb-1 inline-flex h-8 min-h-8 self-start items-center rounded-full border border-primary/25 bg-primary/10 px-3 text-[11px] font-bold text-primary transition-colors hover:bg-primary/15">← Dashboard</button>
-        <div className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-0 scroll-fade-viewport scroll-reachability">
+        <div className="home-attendance-scroll mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-0 scroll-fade-viewport scroll-reachability">
         {/* ── Content ── */}
         {!hasAnything ? (
           <div className="flex min-h-full items-center justify-center text-center">
@@ -1096,6 +1095,7 @@ export default function Home() {
             {!online && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5"><p className="text-[10px] font-bold text-amber-600 dark:text-amber-300">You're offline — connect to the internet once to install the update.</p></div>}
             <div className="flex gap-2"><button type="button" onClick={() => setReminderInfoOpen(false)} className="action-button action-button--neutral flex-1">Remind Later</button><button type="button" onClick={() => { setReminderInfoOpen(false); setLocation('/account'); }} className="action-button action-button--update flex-1">Go to Account</button></div>
           </>}
+          {!showUpdatePill && hasBlockPlacementReminder && <button type="button" onClick={() => setReminderInfoOpen(false)} className="action-button action-button--neutral w-full">Got It</button>}
         </ModalSheet>
     </Layout>
   );
