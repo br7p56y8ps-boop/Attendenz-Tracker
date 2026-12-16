@@ -820,7 +820,7 @@ export default function Home() {
                   className="flex-shrink-0 flex flex-col items-center justify-center cursor-pointer rounded-xl"
                   style={{
                     width: ITEM_WIDTH,
-                    height: '4rem',
+                    height: '3.25rem',
                     transform: `perspective(500px) rotateY(${rotateY}deg) scale(${scale})`,
                     opacity: Math.max(0.35, opacity),
                     transition: isDragging.current ? 'none' : 'all 0.2s ease-out',
@@ -965,7 +965,7 @@ export default function Home() {
   );
   return (
     <Layout
-      mainClassName="!overflow-hidden"
+      mainClassName="!overflow-hidden flex flex-col"
       contentClassName="h-full min-h-0 flex flex-col"
       headerTitle={showMarkAttendance ? 'Attendance' : undefined}
       headerDescription={showMarkAttendance ? (blockConfig.logbookEnabled ? 'Academic and Clinical attendance for reference' : 'Mark and review classes for the selected date') : undefined}
