@@ -8,12 +8,12 @@ The current configuration is:
 
 ```json
 {
-  "version": "1.7.9",
+  "version": "1.7.10",
   "releaseType": "minor",
   "updateMode": "manual",
   "updateProtocol": 2,
-  "automaticFromVersion": "1.7.9",
-  "summary": "More flexible attendance exports, safe preset routine resets, and clearer Block Progress and attendance screens."
+  "automaticFromVersion": "1.7.10",
+  "summary": "Clearer reminders, roomier update sheets, and more distinct selected options."
 }
 ```
 

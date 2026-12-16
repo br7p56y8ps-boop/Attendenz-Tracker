@@ -153,7 +153,7 @@ export const UpdateProgressSlider = ({ phase, complete = false }: { phase: 'back
 };
 
 export const UpdateOverlay = ({ phase, progressComplete }: { phase: 'none' | 'backing' | 'downloading' | 'installing' | 'completed'; progressComplete?: boolean }) => (
-  <ModalSheet open={phase !== 'none'} onClose={() => undefined} ariaLabel="Update progress" maxWidth="max-w-xs" zIndexClassName="z-[140]" bodyClassName="flex flex-col items-center justify-center gap-4 p-8 text-center">
+  <ModalSheet open={phase !== 'none'} onClose={() => undefined} ariaLabel="Update progress" maxWidth="max-w-lg" zIndexClassName="z-[140]" bodyClassName="flex flex-col items-center justify-center gap-4 p-8 text-center">
     <UpdateProgressSlider phase={phase === 'none' ? 'downloading' : phase} complete={progressComplete} />
     <p className="text-[10px] text-muted-foreground">{phase === 'backing' ? 'Securing your attendance records & preferences…' : phase === 'completed' ? 'The app will load the Welcome Screen shortly.' : 'Please keep the app open while the update completes.'}</p>
   </ModalSheet>
@@ -162,7 +162,7 @@ export const UpdateOverlay = ({ phase, progressComplete }: { phase: 'none' | 'ba
 export const UpdateModal = ({ open, serverVersion, summary, onRemind, onUpdate }: {
   open: boolean; serverVersion: string; summary: string; onRemind: () => void; onUpdate: (b: boolean) => void;
 }) => (
-  <ModalSheet open={open} onClose={onRemind} ariaLabel="Update available" maxWidth="max-w-sm" bodyClassName="p-6 space-y-4">
+  <ModalSheet open={open} onClose={onRemind} ariaLabel="Update available" maxWidth="max-w-lg" bodyClassName="p-6 space-y-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-amber-500/10 flex items-center justify-center shrink-0 border border-amber-500/20"><span className="text-amber-500 font-extrabold">↑</span></div>
             <div className="text-left">

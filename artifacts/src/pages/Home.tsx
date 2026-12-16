@@ -161,9 +161,8 @@ export default function Home() {
   }, []);
   const isUpdateAvailable = compareVersions(serverVersion, installedVersion) > 0
     || (serverVersion === installedVersion && serverBuildRevision !== BUILD_REVISION);
-  const [updateNoticeDismissed] = useState<boolean>(() => sessionStorage.getItem('att_update_notice_dismissed') === 'true');
   const [reminderInfoOpen, setReminderInfoOpen] = useState(false);
-  const showUpdatePill = isUpdateAvailable && !updateNoticeDismissed;
+  const showUpdatePill = isUpdateAvailable;
   const [online, setOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
   useEffect(() => {
     const on = () => setOnline(true);
@@ -1096,6 +1095,7 @@ export default function Home() {
             {!online && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5"><p className="text-[10px] font-bold text-amber-600 dark:text-amber-300">You're offline — connect to the internet once to install the update.</p></div>}
             <div className="flex gap-2"><button type="button" onClick={() => setReminderInfoOpen(false)} className="action-button action-button--neutral flex-1">Remind Later</button><button type="button" onClick={() => { setReminderInfoOpen(false); setLocation('/account'); }} className="action-button action-button--update flex-1">Go to Account</button></div>
           </>}
+          {!showUpdatePill && hasBlockPlacementReminder && <button type="button" onClick={() => setReminderInfoOpen(false)} className="action-button action-button--neutral w-full">Got It</button>}
         </ModalSheet>
     </Layout>
   );

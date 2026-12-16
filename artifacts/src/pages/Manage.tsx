@@ -1618,7 +1618,7 @@ export default function Manage() {
           <button
             type="button"
             onClick={() => setSection('academic')}
-            className={cn('h-10 rounded-2xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5', section === 'academic' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted/30')}
+            className={cn('h-10 rounded-2xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5', section === 'academic' ? 'bg-primary text-primary-foreground shadow-sm selection-option' : 'text-muted-foreground hover:bg-muted/30')}
             aria-pressed={section === 'academic'}
           >
             <GraduationCap className="w-3.5 h-3.5" /> Academic
@@ -1626,7 +1626,7 @@ export default function Manage() {
           <button
             type="button"
             onClick={() => setSection('clinical')}
-            className={cn('h-10 rounded-2xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5', section === 'clinical' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted/30')}
+            className={cn('h-10 rounded-2xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5', section === 'clinical' ? 'bg-primary text-primary-foreground shadow-sm selection-option' : 'text-muted-foreground hover:bg-muted/30')}
             aria-pressed={section === 'clinical'}
           >
             <Stethoscope className="w-3.5 h-3.5" /> Clinical
@@ -1645,7 +1645,7 @@ export default function Manage() {
                 key={day}
                 type="button"
                 onClick={() => setSelDay(dayIndex)}
-                className={cn('flex-1 min-w-0 py-1.5 rounded-2xl text-[11px] font-bold transition-all cursor-pointer border', selDay === dayIndex ? 'text-primary border-primary/60 bg-primary/10' : 'text-muted-foreground border-transparent bg-background/40 hover:bg-muted/30')}
+                className={cn('flex-1 min-w-0 py-1.5 rounded-2xl text-[11px] font-bold transition-all cursor-pointer border', selDay === dayIndex ? 'text-primary border-primary/60 bg-primary/10 selection-option' : 'text-muted-foreground border-transparent bg-background/40 hover:bg-muted/30')}
                 aria-pressed={selDay === dayIndex}
               >
                 {day}
@@ -2497,7 +2497,7 @@ export default function Manage() {
                       {editSlot.subjects.map(s => (
                         <div key={s.id} className={cn(
                           'flex items-center justify-between gap-2 p-2 rounded-lg border cursor-pointer transition-all',
-                          selectedSubjects.includes(s.id) ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'border-border bg-background/50 hover:bg-muted/20'
+                          selectedSubjects.includes(s.id) ? 'border-primary bg-primary/10 selection-option' : 'border-border bg-background/50 hover:bg-muted/20'
                         )} onClick={() => toggleSubjectSelection(s.id)}>
                           <span className="text-xs font-bold flex-1" style={{ color: getSubjectColor(s.name) }}>{s.name}</span>
                           <span className="text-[10px] text-muted-foreground">Planned: {s.planned}</span>

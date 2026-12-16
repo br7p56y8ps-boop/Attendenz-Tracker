@@ -214,7 +214,7 @@ export const SubjectCard = ({
           onClick={(e) => { e.stopPropagation(); setActiveStatInfo(prev => prev === 'remaining' ? null : 'remaining'); }}
           className={cn(
             "flex flex-col items-center justify-center p-2 rounded-xl border transition-all cursor-pointer",
-            activeStatInfo === 'remaining' ? "bg-primary/15 border-primary ring-2 ring-primary/40 shadow-sm" : "bg-muted/20 border-border/40 hover:bg-muted/40 active:scale-95"
+            activeStatInfo === 'remaining' ? "bg-primary/15 border-primary selection-option shadow-sm" : "bg-muted/20 border-border/40 hover:bg-muted/40 active:scale-95"
           )}
         >
           <span className="text-[8px] text-muted-foreground font-bold uppercase tracking-wider mb-0.5">Remaining</span>
@@ -226,7 +226,7 @@ export const SubjectCard = ({
           onClick={(e) => { e.stopPropagation(); setActiveStatInfo(prev => prev === 'missable' ? null : 'missable'); }}
           className={cn(
             "flex flex-col items-center justify-center p-2 rounded-xl border transition-all cursor-pointer",
-            activeStatInfo === 'missable' ? "bg-primary/15 border-primary ring-2 ring-primary/40 shadow-sm" : "bg-muted/20 border-border/40 hover:bg-muted/40 active:scale-95"
+            activeStatInfo === 'missable' ? "bg-primary/15 border-primary selection-option shadow-sm" : "bg-muted/20 border-border/40 hover:bg-muted/40 active:scale-95"
           )}
         >
           <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider mb-0.5">Missable</span>
@@ -238,7 +238,7 @@ export const SubjectCard = ({
           onClick={(e) => { e.stopPropagation(); setActiveStatInfo(prev => prev === 'canMiss' ? null : 'canMiss'); }}
           className={cn(
             "flex flex-col items-center justify-center p-2 rounded-xl border transition-all cursor-pointer",
-            activeStatInfo === 'canMiss' ? "bg-primary/15 border-primary ring-2 ring-primary/40 shadow-sm" : "bg-muted/20 border-border/40 hover:bg-muted/40 active:scale-95"
+            activeStatInfo === 'canMiss' ? "bg-primary/15 border-primary selection-option shadow-sm" : "bg-muted/20 border-border/40 hover:bg-muted/40 active:scale-95"
           )}
         >
           <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider mb-0.5">Can Miss</span>
@@ -250,7 +250,7 @@ export const SubjectCard = ({
           onClick={(e) => { e.stopPropagation(); setActiveStatInfo(prev => prev === 'required' ? null : 'required'); }}
           className={cn(
             "flex flex-col items-center justify-center p-2 rounded-xl border transition-all cursor-pointer",
-            activeStatInfo === 'required' ? "bg-primary/15 border-primary ring-2 ring-primary/40 shadow-sm" : "bg-muted/20 border-border/40 hover:bg-muted/40 active:scale-95"
+            activeStatInfo === 'required' ? "bg-primary/15 border-primary selection-option shadow-sm" : "bg-muted/20 border-border/40 hover:bg-muted/40 active:scale-95"
           )}
         >
           <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider mb-0.5">Required</span>
@@ -321,7 +321,7 @@ export const SubjectCard = ({
           "rounded-2xl border transition-all cursor-pointer select-none hover:shadow-sm",
           !isNested && "p-4 sm:p-5 shadow-sm",
           isNested && "p-3.5 sm:p-4 my-1 mx-2 sm:mx-3 rounded-xl hover:brightness-95",
-          isActiveWard && !isNested && "ring-1 ring-emerald-500/40"
+          isActiveWard && !isNested && "selection-option--success"
         )}
       >
         {headerContent}
