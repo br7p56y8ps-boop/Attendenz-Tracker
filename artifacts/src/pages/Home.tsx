@@ -965,7 +965,7 @@ export default function Home() {
   );
   return (
     <Layout
-      mainClassName="!overflow-hidden flex flex-col"
+      mainClassName={cn('!overflow-hidden flex flex-col', showMarkAttendance && 'home-attendance-main')}
       contentClassName="h-full min-h-0 flex flex-col"
       headerTitle={showMarkAttendance ? 'Attendance' : undefined}
       headerDescription={showMarkAttendance ? (blockConfig.logbookEnabled ? 'Academic and Clinical attendance for reference' : 'Mark and review classes for the selected date') : undefined}
@@ -988,7 +988,7 @@ export default function Home() {
           {dateWheel}
         </div>
         <button type="button" onClick={() => setShowMarkAttendance(false)} className="mb-1 inline-flex h-8 min-h-8 self-start items-center rounded-full border border-primary/25 bg-primary/10 px-3 text-[11px] font-bold text-primary transition-colors hover:bg-primary/15">← Dashboard</button>
-        <div className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-0 scroll-fade-viewport scroll-reachability">
+        <div className="home-attendance-scroll mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-0 scroll-fade-viewport scroll-reachability">
         {/* ── Content ── */}
         {!hasAnything ? (
           <div className="flex min-h-full items-center justify-center text-center">

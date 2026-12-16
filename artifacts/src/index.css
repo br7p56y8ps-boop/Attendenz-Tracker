@@ -942,6 +942,12 @@ html, body, #root, .app-shell, .app-shell > main {
 :root[data-nav-bar-style='floating'] .bottom-nav-surface button span {
   font-size: clamp(.625rem, 2.6vw, .6875rem);
 }
+:root[data-nav-bar-style='floating'] .app-shell main.home-attendance-main {
+  padding-bottom: 0 !important;
+}
+:root[data-nav-bar-style='floating'] .home-attendance-scroll {
+  padding-bottom: calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom) + var(--app-nav-float-gap, 1rem)) !important;
+}
 
 /* Nav Bar Style previews. */
 .nav-style-preview { position: relative; height: 5.6rem; overflow: hidden; border: 1px solid var(--border); border-radius: .85rem; background: color-mix(in srgb, var(--card) 96%, var(--primary)); }
