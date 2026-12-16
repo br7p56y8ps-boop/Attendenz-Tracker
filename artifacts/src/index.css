@@ -920,13 +920,27 @@ html, body, #root, .app-shell, .app-shell > main {
   max-width: 34rem !important;
   margin-inline: auto !important;
   min-height: 4.5rem;
-  border: 1px solid color-mix(in srgb, var(--primary) 38%, var(--border)) !important;
-  border-radius: 1.35rem !important;
+  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent) !important;
+  border-radius: 9999px !important;
   padding-top: .35rem !important;
   padding-bottom: .35rem !important;
-  background: var(--card) !important;
-  box-shadow: 0 12px 28px rgba(0,0,0,.24) !important;
+  background: color-mix(in srgb, var(--card) 78%, transparent) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--foreground) 14%, transparent), inset 0 1px 0 color-mix(in srgb, white 58%, transparent) !important;
   overflow: hidden;
+}
+:root[data-nav-bar-style='floating'] .bottom-nav-surface nav { gap: .15rem; }
+:root[data-nav-bar-style='floating'] .bottom-nav-surface button > span.absolute {
+  border-radius: 1.4rem;
+  background: color-mix(in srgb, var(--primary) 13%, transparent);
+}
+:root[data-nav-bar-style='floating'] .bottom-nav-surface button svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+:root[data-nav-bar-style='floating'] .bottom-nav-surface button span {
+  font-size: clamp(.625rem, 2.6vw, .6875rem);
 }
 
 /* Nav Bar Style previews. */
